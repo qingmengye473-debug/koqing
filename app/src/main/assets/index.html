@@ -217,12 +217,16 @@ function drawPractice(){
 function practiceTick(){
  if(!practiceMode)return;
  let elapsed=(performance.now()-practiceStart)/1000+practiceOffset;
+ // Long notes already being held must be allowed to run to their release point.
+ for(const [pad,held] of practiceHeld){if(elapsed>held.note.time+held.note.duration+.20){practiceHeld.delete(pad);practiceJudged.add(held.index);practiceScore('miss')}}
  if(waitMode){
-  const next=midiNotes.findIndex((n,i)=>!practiceJudged.has(i));
+  const next=midiNotes.findIndex((n,i)=>!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i));
   if(next>=0){const target=midiNotes[next].time;if(elapsed>=target-.12){elapsed=target;practiceOffset=target;practiceStart=performance.now();}}
+ }else{
+  midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i)&&elapsed>n.time+.23){practiceJudged.add(i);practiceScore('miss')}});
  }
  practiceClock=Math.min(midiDuration,elapsed);
- drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
+ renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
  if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
  practiceRAF=requestAnimationFrame(practiceTick);
 }
@@ -236,6 +240,11 @@ function endPractice(done=false){
  practiceMode=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='♫ 跟随练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
+function startPracticeHold(padIndex){
+ ensureAudio();const now=ctx.currentTime,freq=440*Math.pow(2,(60+semitones(padIndex)-69)/12);
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sawtooth';osc.frequency.value=freq;filter.type='lowpass';filter.frequency.value=2100;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.15,now+.025);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(now);return {osc,gain};
+}
+function stopPracticeHold(voice){if(!voice)return;const now=ctx.currentTime;voice.gain.gain.cancelScheduledValues(now);voice.gain.gain.setTargetAtTime(.0001,now,.025);try{voice.osc.stop(now+.12)}catch(e){}}
 function practicePress(padIndex){
  if(!practiceMode)return false;
  const now=practiceClock, candidates=[];
@@ -244,13 +253,13 @@ function practicePress(padIndex){
  if(!candidates.length){document.getElementById('readout').textContent='未命中：'+noteName(padIndex);return true}
  const hit=candidates[0],isHold=hit.n.duration>=.35;
  if(isHold){
-  practiceHeld.set(padIndex,{index:hit.i,note:hit.n,pressedAt:now});document.getElementById('readout').textContent='长音：按住 '+noteName(padIndex)+' 至音符结束';return true;
+  const voice=startPracticeHold(padIndex);practiceHeld.set(padIndex,{index:hit.i,note:hit.n,pressedAt:now,voice});document.getElementById('readout').textContent='长音：按住 '+noteName(padIndex)+' 至音符结束';return true;
  }
  practiceJudged.add(hit.i);practiceScore(hit.delta<=.09?'perfect':'good');renderPracticeStats();play(padIndex,document.querySelector('.pad[data-n="'+padIndex+'"]'));return true;
 }
 function practiceRelease(padIndex){
  const held=practiceHeld.get(padIndex);if(!held)return;
- practiceHeld.delete(padIndex);const elapsed=practiceClock-held.note.time,remain=held.note.duration-elapsed;
+ practiceHeld.delete(padIndex);stopPracticeHold(held.voice);const elapsed=practiceClock-held.note.time,remain=held.note.duration-elapsed;
  if(remain<=.16&&elapsed>=held.note.duration-.23){practiceJudged.add(held.index);practiceScore(remain>=-.09?'perfect':'good')}
  else{practiceJudged.add(held.index);practiceScore('miss')}
  renderPracticeStats();
