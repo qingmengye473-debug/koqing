@@ -143,7 +143,8 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 <body>
 <div class="app">
  <div class="top"><span class="brand-wrap"><span class="brand-icon" aria-hidden="true">狐</span><span class="brand">白狐神社 · 口琴练习台</span></span><span class="status">触摸按键 · 即时发声</span></div>
- <main class="stage">\n <section class="home-screen" id="homeScreen">
+ <main class="stage">
+ <section class="home-screen" id="homeScreen">
   <div class="home-hero"><div class="home-emblem">狐</div><div class="home-eyebrow">KITSUNE SHRINE · HARMONICA STUDIO</div><h1>白狐神社</h1><p>让每一段旋律，都找到自己的演奏方式。</p></div>
   <div class="home-grid">
    <button class="home-card home-card-feature" data-page="play"><span class="home-card-icon">♫</span><strong>演奏练习</strong><small>八键口琴 · 调式切换 · 即时发声</small><span class="home-card-arrow">进入 →</span></button>
@@ -153,7 +154,8 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
   </div><div class="home-footer">白狐神社 · 口琴练习台 <span>愿旋律与你同在</span></div>
  </section>
  <div class="page-heading" id="pageHeading" hidden><button class="page-back" id="backHomeBtn">← 首页</button><div><small>白狐神社 · 口琴练习台</small><h2 id="pageTitle">演奏练习</h2></div></div>
-\n  <div class="app-page" id="page-play">
+
+  <div class="app-page" id="page-play">
   <div class="toolbar" id="modes">
    <button class="mode" data-mode="chromatic">半音阶</button>
    <button class="mode active" data-mode="up">升调（+2）</button>
@@ -174,7 +176,9 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    </div>
   </section>
   <div class="readout" id="readout">当前音：—</div><div class="readout" id="scaleReadout">当前调式：升调（+2 半音） · 1=C5　2=D5　3=E5　4=F5　5=G5　6=A5　7=B5　i=C6</div>
-  </div>\n  <div class="app-page" id="page-tools">\n  <section class="midi-tools">
+  </div>
+  <div class="app-page" id="page-tools">
+  <section class="midi-tools">
    <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi">
    <button class="midi-btn primary" id="importBtn">导入 MIDI</button>
    <button class="midi-btn" id="playBtn" disabled>▶ 播放</button>
@@ -212,7 +216,9 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
     <small>建议先保留原谱；简化结果请试听确认。</small>
    </div>
   </div>
-  </div>\n  <div class="app-page" id="page-practice">\n  <section class="practice-tools" id="practiceTools">
+  </div>
+  <div class="app-page" id="page-practice">
+  <section class="practice-tools" id="practiceTools">
    <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
    <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
    <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button>
@@ -220,8 +226,9 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
    <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符从右向左移动；按对应轨道提示的口琴键。长条需要按住，圆点轻点。</div>
   </section>
-
-  </section>\n  </div>\n  <div class="app-page" id="page-library">\n  <section class="library-panel">
+  </div>
+  <div class="app-page" id="page-library">
+  <section class="library-panel">
    <div class="library-head"><strong>⛩ 曲库 · 我的歌曲</strong><span id="libraryCount">0 首</span></div>
    <div class="library-actions">
     <button class="midi-btn primary" id="saveSongBtn" disabled>保存当前歌曲</button>
