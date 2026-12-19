@@ -474,7 +474,7 @@ function drawPractice(){
 }
 function practiceTick(){
  if(!practiceMode)return;
- let elapsed=practicePaused?practiceClock:(performance.now()-practiceStart)/1000+practiceOffset;
+ let elapsed=practicePaused?practiceClock:(performance.now()-practiceStart)/1000*practiceSpeed+practiceOffset;
  // Long notes already being held must be allowed to run to their release point.
  for(const [pad,held] of practiceHeld){if(elapsed>held.note.time+held.note.duration+.20){practiceHeld.delete(pad);practiceJudged.add(held.index);practiceScore('miss')}}
  if(waitMode&&!practicePaused){
