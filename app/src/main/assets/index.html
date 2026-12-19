@@ -508,7 +508,7 @@ function launchPractice(){
  stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';
  const mirror=document.getElementById('practicePadMirror');if(!mirror.dataset.ready){const clone=document.getElementById('pads').cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('.pad').forEach(b=>{const idx=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();practicePress(idx);});b.addEventListener('pointerup',()=>practiceRelease(idx));b.addEventListener('pointercancel',()=>practiceRelease(idx));});mirror.appendChild(clone);mirror.dataset.ready='1';}mirror.classList.add('active');
- const modeStrip=document.getElementById('practiceModeStrip');modeStrip.classList.add('active');modeStrip.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.onclick=()=>{mode=b.dataset.mode;modeStrip.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x.dataset.mode===mode));updatePadLabels();mirror.querySelectorAll('.pad').forEach((x,i)=>{x.querySelector('small').textContent=noteName(i)});};});practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
+ const modeStrip=document.getElementById('practiceModeStrip');modeStrip.classList.add('active');modeStrip.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.onclick=()=>{mode=b.dataset.mode;modeStrip.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x.dataset.mode===mode));updatePadLabels();mirror.querySelectorAll('.pad').forEach((x,i)=>{x.querySelector('small').textContent=noteName(i)});if(typeof showMaterialSwitchCue==='function')showMaterialSwitchCue(mode);};});practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=setTimeout(practiceTick,50);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
@@ -757,7 +757,21 @@ const originalStopMidi=stopMidi;stopMidi=function(){stopPreviewAndVoices();origi
 const originalPracticeTick=practiceTick;
 practiceTick=function(){if(!practiceMode)return;if(practiceAutoPlay&&!practicePaused){const t=(performance.now()-practiceStart)/1000*practiceSpeed+practiceOffset;practiceClock=t;midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&t>=n.time-.035){practiceJudged.add(i);practiceScore('perfect');playMidiTone(n.midi,n.duration,n.velocity)}});renderPracticeStats()}originalPracticeTick()};
 const originalDrawPractice=drawPractice;
-function drawSwitchLane(){const canvas=document.getElementById('practiceSwitchLane'),c=canvas.getContext('2d'),w=canvas.clientWidth||640,h=76,d=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.fillStyle='#2a1c35';c.fillRect(0,0,w,h);c.strokeStyle='#eaa2c8';c.lineWidth=2;c.shadowColor='#f7a8d1';c.shadowBlur=10;c.beginPath();c.moveTo(0,h-19);c.lineTo(w,h-19);c.stroke();c.shadowBlur=0;c.fillStyle='#ffe2ef';c.font='12px sans-serif';c.textAlign='left';c.fillText('换调判定线',8,h-27);c.textAlign='center';c.fillStyle='#f8cfe0';c.fillText('当前 MIDI 未包含独立换调事件',w/2,24)}
+let materialSwitchCue={mode:'up',started:0};
+function showMaterialSwitchCue(nextMode){materialSwitchCue={mode:nextMode,started:performance.now()};drawSwitchLane()}
+function drawSwitchLane(){
+ const canvas=document.getElementById('practiceSwitchLane'),c=canvas.getContext('2d'),w=canvas.clientWidth||640,h=76,d=Math.min(2,window.devicePixelRatio||1);
+ if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d)}
+ c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.fillStyle='#2a1c35';c.fillRect(0,0,w,h);
+ c.strokeStyle='#eaa2c8';c.lineWidth=2;c.shadowColor='#f7a8d1';c.shadowBlur=10;c.beginPath();c.moveTo(0,h-19);c.lineTo(w,h-19);c.stroke();c.shadowBlur=0;
+ c.fillStyle='#ffe2ef';c.font='12px sans-serif';c.textAlign='left';c.fillText('换调提示',8,h-27);
+ const labels={chromatic:'半音阶',up:'升调 +2',natural:'原调 0',down:'降调 −2'},label=labels[materialSwitchCue.mode]||'当前调式',age=performance.now()-materialSwitchCue.started;
+ if(materialSwitchCue.started&&age<1300){
+  const img=materialImages['flick.png']||materialImages['flick_mh.png'];c.globalAlpha=Math.max(.25,1-age/1300);
+  if(img)c.drawImage(img,w/2-22,5,44,44);else{c.fillStyle='#ffd2e6';c.beginPath();c.moveTo(w/2,7);c.lineTo(w/2+15,24);c.lineTo(w/2,41);c.lineTo(w/2-15,24);c.closePath();c.fill()}
+  c.globalAlpha=1;c.textAlign='center';c.fillStyle='#fff0f7';c.font='bold 11px sans-serif';c.fillText('已切换：'+label,w/2,63);
+ }else{c.textAlign='center';c.fillStyle='#f8cfe0';c.fillText('切换调式时显示视觉提示 · 不含自动换调事件',w/2,24)}
+}
 drawPractice=function(){originalDrawPractice();drawSwitchLane()};
 const oldElapsedExpr="(performance.now()-practiceStart)/1000+practiceOffset";
 if(typeof practiceTick==='function'){/* speed is applied in the wrapped clock above */}
@@ -826,7 +840,7 @@ function openMaterialDB(){return new Promise((resolve,reject)=>{const req=indexe
 async function materialDB(action,value){const db=await openMaterialDB();return new Promise((resolve,reject)=>{const tx=db.transaction('packs',action==='get'?'readonly':'readwrite'),st=tx.objectStore('packs');const req=action==='get'?st.get('active'):action==='delete'?st.delete('active'):st.put({...value,id:'active'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close()})}
 let activeMaterialPack=null,materialImages={},materialHitEffects=[];
 function materialDataUrl(name){const raw=activeMaterialPack&&activeMaterialPack.files&&activeMaterialPack.files[name];return raw?'data:image/png;base64,'+raw:null}
-function loadMaterialImages(){materialImages={};if(!activeMaterialPack||!activeMaterialPack.files)return;['click.png','hold.png','flick.png','drag.png','hit_fx.png'].forEach(name=>{const src=materialDataUrl(name);if(!src)return;const img=new Image();img.onload=()=>{materialImages[name]=img;if(practiceMode)drawPractice()};img.src=src})}
+function loadMaterialImages(){materialImages={};if(!activeMaterialPack||!activeMaterialPack.files)return;['click.png','click_mh.png','hold.png','hold_mh.png','flick.png','flick_mh.png','drag.png','drag_mh.png','hit_fx.png'].forEach(name=>{const src=materialDataUrl(name);if(!src)return;const img=new Image();img.onload=()=>{materialImages[name]=img;if(practiceMode)drawPractice()};img.src=src})}
 function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+)$','mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||'',hitFx:(()=>{const m=String(yml||'').match(/^\\s*hitFx\\s*:\\s*\\[\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\]/mi);return m?[Number(m[1]),Number(m[2])]:[8,8]})()}}
 function renderMaterialPack(){
  const box=document.getElementById('materialPackInfo'),status=document.getElementById('materialPackStatus');if(!box)return;
