@@ -90,21 +90,34 @@ public class MainActivity extends Activity {
 
 
         private String parseMidiShowResults(String html) throws Exception {
+            String lower = html == null ? "" : html.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("cf-chl-") || lower.contains("cloudflare") ||
+                lower.contains("just a moment") || lower.contains("attention required")) {
+                throw new Exception("MidiShow 启用了网页安全验证，应用内暂时无法读取搜索结果。可点击“浏览器打开 MidiShow”手动搜索。");
+            }
             org.json.JSONArray items = new org.json.JSONArray();
-            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("<a[^>]+href=[\\\"']([^\\\"']*/midi/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(html);
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+                "<a[^>]+href=[\\\"']([^\\\"']*/midi/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(html == null ? "" : html);
             java.util.HashSet<String> seen = new java.util.HashSet<>();
             while (matcher.find() && items.length() < 20) {
-                String href = matcher.group(1);
-                String title = matcher.group(2).replaceAll("<[^>]+>", "").replace("&nbsp;", " ").replace("&amp;", "&").trim();
+                String href = matcher.group(1).replace("&amp;", "&");
+                String title = matcher.group(2).replaceAll("<[^>]+>", " ")
+                    .replace("&nbsp;", " ").replace("&#39;", "'").replace("&amp;", "&")
+                    .replaceAll("\\s+", " ").trim();
                 if (title.length() < 2 || title.length() > 100 || href.contains("/download")) continue;
-                if (href.startsWith("/")) href = "https://www.midishow.com" + href;
-                if (!seen.add(href)) continue;
+                if (href.startsWith("//")) href = "https:" + href;
+                else if (href.startsWith("/")) href = "https://www.midishow.com" + href;
+                if (!href.startsWith("https://www.midishow.com/midi/") || !seen.add(href)) continue;
                 org.json.JSONObject item = new org.json.JSONObject();
                 item.put("id", href);
                 item.put("url", href);
                 item.put("name", title);
-                item.put("notes", "MidiShow 中文曲库 · 进入详情后尝试获取 MIDI");
+                item.put("notes", "MidiShow · 请在网站内按其规则获取下载权限");
                 items.put(item);
+            }
+            if (items.length() == 0) {
+                throw new Exception("没有解析到曲目。网站页面结构可能已变化，或当前网络返回了验证页；可改用浏览器搜索。");
             }
             return items.toString();
         }
@@ -145,15 +158,25 @@ public class MainActivity extends Activity {
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(12000);
                     connection.setReadTimeout(18000);
-                    connection.setRequestProperty("Accept", "application/json");
-                    connection.setRequestProperty("User-Agent", "HarmonicaPractice/1.0");
-                    InputStream in = connection.getInputStream();
+                    connection.setRequestProperty("Accept", "midishow".equals(source) ? "text/html,application/xhtml+xml" : "application/json");
+                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                    int status = connection.getResponseCode();
+                    InputStream in = status >= 200 && status < 400 ? connection.getInputStream() : connection.getErrorStream();
+                    if (in == null) throw new Exception("服务器 HTTP " + status);
                     ByteArrayOutputStream out = new ByteArrayOutputStream();
                     byte[] buffer = new byte[8192]; int n;
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     in.close();
                     result = out.toString("UTF-8");
-                    if ("midishow".equals(source)) result = parseMidiShowResults(result);
+                    if (status < 200 || status >= 400) {
+                        throw new Exception("搜索服务返回 HTTP " + status + (result.length() > 180 ? "：" + result.substring(0,180) : "：" + result));
+                    }
+                    if ("midishow".equals(source)) {
+                        result = parseMidiShowResults(result);
+                    } else {
+                        org.json.JSONArray validated = new org.json.JSONArray(result);
+                        result = validated.toString();
+                    }
                 } catch (Exception e) {
                     result = "{\"error\":" + JSONObject.quote(e.getMessage() == null ? "网络连接失败" : e.getMessage()) + "}";
                 } finally { if (connection != null) connection.disconnect(); }
