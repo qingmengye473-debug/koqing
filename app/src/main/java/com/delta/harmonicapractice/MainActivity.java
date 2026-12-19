@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
                     byte[] downloaded = out.toByteArray();
                     if (downloaded.length > 8 && downloaded[0] == '<') {
                         String page = new String(downloaded, "UTF-8");
-                        java.util.regex.Matcher midiLink = java.util.regex.Pattern.compile("(https?://[^\\\\"' ]+\\\\.mid|/midi/file/[0-9]+\\\\.mid)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(page);
+                        java.util.regex.Matcher midiLink = java.util.regex.Pattern.compile("(/midi/file/[0-9]+\\.mid|https?://[^\\s\\\" ]+\\.mid)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(page);
                         if (midiLink.find()) {
                             String direct = midiLink.group(1);
                             if (direct.startsWith("/")) direct = "https://www.midishow.com" + direct;
