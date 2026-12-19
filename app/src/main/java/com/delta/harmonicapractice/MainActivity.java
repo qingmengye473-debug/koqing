@@ -24,12 +24,15 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
     public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;
     private BroadcastReceiver overlayReceiver;
     private boolean overlayPending = false;
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int MATERIAL_PACK_REQUEST = 1002;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
 
@@ -123,6 +126,16 @@ public class MainActivity extends Activity {
         }
 
     public class OverlayBridge {
+        @JavascriptInterface public void chooseMaterialPack() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/zip");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+                try { startActivityForResult(intent, MATERIAL_PACK_REQUEST); }
+                catch (Exception e) { if (webView != null) webView.evaluateJavascript("window.onMaterialPackResult && window.onMaterialPackResult(''," + JSONObject.quote("无法打开文件选择器") + ")", null); }
+            });
+        }
         @JavascriptInterface public void startOverlay() {
             runOnUiThread(() -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
@@ -264,6 +277,43 @@ public class MainActivity extends Activity {
             }
             filePathCallback.onReceiveValue(result);
             filePathCallback = null;
+        }
+        if (requestCode == MATERIAL_PACK_REQUEST) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                if (webView != null) webView.evaluateJavascript("window.onMaterialPackResult && window.onMaterialPackResult(''," + JSONObject.quote("已取消选择") + ")", null);
+                return;
+            }
+            new Thread(() -> {
+                String payload = ""; String failure = null;
+                try (InputStream raw = getContentResolver().openInputStream(data.getData());
+                     ZipInputStream zip = new ZipInputStream(raw)) {
+                    if (raw == null) throw new Exception("无法读取所选文件");
+                    JSONObject files = new JSONObject(); String info = null; int total = 0; ZipEntry entry;
+                    byte[] buffer = new byte[8192];
+                    while ((entry = zip.getNextEntry()) != null) {
+                        if (entry.isDirectory()) continue;
+                        String path = entry.getName().replace('\\\\', '/');
+                        String lower = path.toLowerCase(java.util.Locale.ROOT);
+                        boolean png = lower.endsWith(".png");
+                        boolean yml = lower.endsWith("info.yml") || lower.endsWith("info.yaml");
+                        if (!png && !yml) continue;
+                        ByteArrayOutputStream out = new ByteArrayOutputStream(); int n;
+                        while ((n = zip.read(buffer)) != -1) {
+                            total += n;
+                            if (out.size() + n > 6 * 1024 * 1024 || total > 12 * 1024 * 1024) throw new Exception("材质包文件过大（单文件 6MB、总计 12MB 上限）");
+                            out.write(buffer, 0, n);
+                        }
+                        byte[] bytes = out.toByteArray();
+                        if (png) files.put(path, Base64.encodeToString(bytes, Base64.NO_WRAP));
+                        else info = new String(bytes, "UTF-8");
+                    }
+                    JSONObject result = new JSONObject(); result.put("files", files); result.put("info", info == null ? "" : info);
+                    payload = result.toString();
+                    if (files.length() == 0) throw new Exception("ZIP 中没有 PNG 图片素材");
+                } catch (Exception e) { failure = e.getMessage() == null ? "材质包读取失败" : e.getMessage(); }
+                final String json = payload; final String error = failure;
+                runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.onMaterialPackResult && window.onMaterialPackResult(" + JSONObject.quote(json) + "," + (error == null ? "null" : JSONObject.quote(error)) + ")", null); });
+            }).start();
         }
     }
 
