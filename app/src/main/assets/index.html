@@ -449,6 +449,7 @@ const practiceBtn=document.getElementById('practiceBtn'),waitBtn=document.getEle
 const practiceCanvas=document.getElementById('practiceCanvas'),practiceCtx=practiceCanvas.getContext('2d'),practiceProgress=document.getElementById('practiceProgress'),practiceStats=document.getElementById('practiceStats');
 function practiceNow(){return practiceMode?practiceClock:0}
 function practiceScore(kind){practiceCounts[kind]++;if(kind==='miss')practiceCombo=0;else{practiceCombo++;practiceMaxCombo=Math.max(practiceMaxCombo,practiceCombo)}}
+function spawnMaterialHit(lane){if(!materialImages['hit_fx.png'])return;materialHitEffects.push({lane,started:performance.now()})}
 function renderPracticeStats(){const total=practiceCounts.perfect+practiceCounts.good+practiceCounts.miss;const score=practiceCounts.perfect*100+practiceCounts.good*70;const acc=total?Math.round(score/(total*100)*100):100;practiceStats.textContent='准确率 '+acc+'%　连击 '+practiceCombo+'（最高 '+practiceMaxCombo+'）　Perfect '+practiceCounts.perfect+' / Good '+practiceCounts.good+' / Miss '+practiceCounts.miss}
 function resizePracticeCanvas(){const r=practiceCanvas.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);practiceCanvas.width=Math.max(1,Math.floor(r.width*d));practiceCanvas.height=Math.floor(250*d);practiceCtx.setTransform(d,0,0,d,0,0)}
 function drawPractice(){
@@ -473,6 +474,14 @@ function drawPractice(){
   }else{
    const clickImg=materialImages['click.png']||materialImages['click_mh.png'];if(clickImg){c.shadowColor='#f7a9cf';c.shadowBlur=8;c.drawImage(clickImg,cx-laneW*.34,hitY-laneW*.25,laneW*.68,laneW*.5);c.shadowBlur=0}else{c.shadowColor='#f7a9cf';c.shadowBlur=12;c.fillStyle='#ffe5f0';c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28),0,Math.PI*2);c.fill();c.shadowBlur=0;c.strokeStyle='#fff7fb';c.lineWidth=1.5;c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28)+3,0,Math.PI*2);c.stroke();}
   }
+ }
+ // 命中动画：按 info.yml 的 hitFx 网格播放图集，不接入材质包音效。
+ const fx=materialImages['hit_fx.png'];
+ if(fx){
+  const grid=(activeMaterialPack&&activeMaterialPack.info&&activeMaterialPack.info.hitFx)||[8,8];
+  const cols=Math.max(1,Number(grid[0])||8),rows=Math.max(1,Number(grid[1])||8),frames=cols*rows;
+  materialHitEffects=materialHitEffects.filter(e=>performance.now()-e.started<500);
+  for(const e of materialHitEffects){const frame=Math.min(frames-1,Math.floor((performance.now()-e.started)/500*frames));const sw=fx.naturalWidth/cols,sh=fx.naturalHeight/rows;const laneX=e.lane*laneW+laneW/2;c.globalAlpha=Math.max(0,1-(performance.now()-e.started)/500);c.drawImage(fx,(frame%cols)*sw,Math.floor(frame/cols)*sh,sw,sh,laneX-laneW*.48,lineY-laneW*.48,laneW*.96,laneW*.96);c.globalAlpha=1;}
  }
  c.textAlign='center';c.font='10px sans-serif';c.fillStyle='#f6d5e4';for(let i=0;i<8;i++)c.fillText(i===7?'i':String(i+1),i*laneW+laneW/2,h-9);
  c.textAlign='right';c.fillStyle='#ffe5ef';c.fillText(waitMode?'等待模式':'练习模式',w-8,16);
@@ -521,7 +530,7 @@ function practicePress(padIndex){
  if(isHold){
   const voice=startPracticeHold(padIndex);practiceHeld.set(padIndex,{index:hit.i,note:hit.n,pressedAt:now,voice});document.getElementById('readout').textContent='长音：按住 '+noteName(padIndex)+' 至音符结束';return true;
  }
- practiceJudged.add(hit.i);practiceScore(hit.delta<=.09?'perfect':'good');renderPracticeStats();play(padIndex,document.querySelector('.pad[data-n="'+padIndex+'"]'));return true;
+ practiceJudged.add(hit.i);practiceScore(hit.delta<=.09?'perfect':'good');spawnMaterialHit(padIndex);renderPracticeStats();play(padIndex,document.querySelector('.pad[data-n="'+padIndex+'"]'));return true;
 }
 function practiceRelease(padIndex){
  const held=practiceHeld.get(padIndex);if(!held)return;
@@ -815,10 +824,10 @@ body.practice-playing #practiceCanvas,body.practice-playing #practiceSwitchLane{
 const MATERIAL_DB='kitsune_material_packs';
 function openMaterialDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(MATERIAL_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('packs'))db.createObjectStore('packs',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function materialDB(action,value){const db=await openMaterialDB();return new Promise((resolve,reject)=>{const tx=db.transaction('packs',action==='get'?'readonly':'readwrite'),st=tx.objectStore('packs');const req=action==='get'?st.get('active'):action==='delete'?st.delete('active'):st.put({...value,id:'active'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close()})}
-let activeMaterialPack=null,materialImages={};
+let activeMaterialPack=null,materialImages={},materialHitEffects=[];
 function materialDataUrl(name){const raw=activeMaterialPack&&activeMaterialPack.files&&activeMaterialPack.files[name];return raw?'data:image/png;base64,'+raw:null}
 function loadMaterialImages(){materialImages={};if(!activeMaterialPack||!activeMaterialPack.files)return;['click.png','hold.png','flick.png','drag.png','hit_fx.png'].forEach(name=>{const src=materialDataUrl(name);if(!src)return;const img=new Image();img.onload=()=>{materialImages[name]=img;if(practiceMode)drawPractice()};img.src=src})}
-function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+)$','mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||''}}
+function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+)$','mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||'',hitFx:(()=>{const m=String(yml||'').match(/^\\s*hitFx\\s*:\\s*\\[\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\]/mi);return m?[Number(m[1]),Number(m[2])]:[8,8]})()}}
 function renderMaterialPack(){
  const box=document.getElementById('materialPackInfo'),status=document.getElementById('materialPackStatus');if(!box)return;
  if(!activeMaterialPack){box.innerHTML='<div class="library-empty">当前使用默认主题。尚未启用自定义材质包。</div>';status.textContent='支持 ZIP 导入；只读取 PNG 和 info.yml，不会播放 OGG。';return}
