@@ -80,6 +80,8 @@ const names=['C','D','E','F','G','A','B','C'];
 function ensureAudio(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}
 function semitones(i){if(mode==='chromatic')return chromatic[i];if(mode==='natural')return natural[i];if(mode==='up')return natural[i]+2;if(mode==='down')return natural[i]-2;return natural[i]}
 function noteName(i){let midi=60+semitones(i),n=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return n[((midi%12)+12)%12]+(Math.floor(midi/12)-1)}
+function updatePadLabels(){document.querySelectorAll('.pad').forEach((b,i)=>{const small=b.querySelector('small');if(small)small.textContent=noteName(i).replace(/[0-9]/g,'')})}
+updatePadLabels();
 function play(i,button){
  ensureAudio();let midi=60+semitones(i),freq=440*Math.pow(2,(midi-69)/12),now=ctx.currentTime;
  const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
@@ -91,7 +93,7 @@ function play(i,button){
  document.getElementById('readout').textContent='当前音：'+noteName(i);
 }
 document.querySelectorAll('.pad').forEach(b=>{const i=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();play(i,b)})});
-document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('readout').textContent='音阶模式：'+b.textContent}));
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));updatePadLabels();document.getElementById('readout').textContent='音阶模式：'+b.textContent}));
 const autoBtn=document.getElementById('autoBtn');
 autoBtn.addEventListener('click',()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 自动演示';return}
  let seq=[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],k=0;autoBtn.textContent='■ 停止演示';
