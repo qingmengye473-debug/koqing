@@ -712,4 +712,33 @@ document.getElementById('backHomeBtn').addEventListener('click',showHome);
   <div class="practice-setting-actions"><button type="button" id="practiceGearCancel">取消</button><button type="button" id="practiceGearSave">保存设置</button></div>
  </div>
 </div>
-\n</body></html>
+\n
+<script>
+/* Practice setup, local song chooser, speed controls and safe MIDI preview lifecycle. */
+let practiceSpeed=1,practiceAutoPlay=false;
+const setupModal=document.getElementById('practiceSetupModal'),gearModal=document.getElementById('practiceGearModal');
+function fmtTime(sec){sec=Math.max(0,Math.floor(sec||0));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+function updatePreviewTimeline(){const slider=document.getElementById('midiPreviewSeek');if(!slider)return;slider.disabled=!midiNotes.length;slider.value=midiDuration?Math.round(midiOffset/midiDuration*1000):0;document.getElementById('previewCurrent').textContent=fmtTime(midiOffset);document.getElementById('previewTotal').textContent=fmtTime(midiDuration)}
+function stopPreviewAndVoices(){if(typeof midiTimers!=='undefined'){midiTimers.forEach(clearTimeout);midiTimers=[]}if(typeof midiPlaying!=='undefined')midiPlaying=false;if(typeof midiPaused!=='undefined')midiPaused=false}
+const previewSeek=document.getElementById('midiPreviewSeek');
+previewSeek.addEventListener('input',()=>{if(!midiNotes.length)return;const wasPlaying=midiPlaying;stopPreviewAndVoices();midiOffset=midiDuration*(Number(previewSeek.value)/1000);updatePreviewTimeline();if(wasPlaying)scheduleMidi(midiOffset);else midiStatus.textContent='试听位置：'+fmtTime(midiOffset)+' / '+fmtTime(midiDuration)});
+document.getElementById('practiceGearBtn').addEventListener('click',()=>{document.getElementById('practiceSpeed').value=practiceSpeed;document.getElementById('practiceSpeedValue').textContent=practiceSpeed.toFixed(1)+'×';document.getElementById('practiceWaitSetting').checked=waitMode;document.getElementById('practiceAutoSetting').checked=practiceAutoPlay;gearModal.classList.add('open')});
+document.getElementById('practiceSpeed').addEventListener('input',e=>document.getElementById('practiceSpeedValue').textContent=Number(e.target.value).toFixed(1)+'×');
+document.getElementById('practiceGearCancel').onclick=()=>gearModal.classList.remove('open');
+document.getElementById('practiceGearSave').onclick=()=>{practiceSpeed=Number(document.getElementById('practiceSpeed').value);waitMode=document.getElementById('practiceWaitSetting').checked;practiceAutoPlay=document.getElementById('practiceAutoSetting').checked;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');gearModal.classList.remove('open');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}};
+document.getElementById('practiceSongCancel').onclick=()=>setupModal.classList.remove('open');
+async function startPractice(){if(!midiNotes.length){midiStatus.textContent='请先导入或从曲库载入一首 MIDI。';return}const box=document.getElementById('practiceSongChoices');box.innerHTML='';const current=document.createElement('button');current.className='practice-song-choice';const a=document.createElement('span');a.textContent='使用当前已载入曲目';const b=document.createElement('small');b.textContent=currentMidiFileName||'当前 MIDI';current.append(a,b);current.onclick=()=>{setupModal.classList.remove('open');launchPractice()};box.append(current);try{const songs=await songDB('getAll');songs.sort((a,b)=>b.savedAt-a.savedAt).forEach(song=>{const btn=document.createElement('button');btn.className='practice-song-choice';const n=document.createElement('span');n.textContent=song.title;const m=document.createElement('small');m.textContent=(song.duration||0).toFixed(1)+' 秒';btn.append(n,m);btn.onclick=async()=>{await loadLibrarySong(song.id);setupModal.classList.remove('open');launchPractice()};box.append(btn)})}catch(e){}setupModal.classList.add('open')}
+const originalShowHome=showHome;showHome=function(){stopPreviewAndVoices();if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 试听当前音阶'}if(practiceMode)endPractice(false);originalShowHome()};
+const originalShowAppPage=showAppPage;showAppPage=function(name){if(name!=='tools')stopPreviewAndVoices();originalShowAppPage(name)};
+const originalScheduleMidi=scheduleMidi;scheduleMidi=function(from){originalScheduleMidi(from);updatePreviewTimeline()};
+const originalStopMidi=stopMidi;stopMidi=function(){stopPreviewAndVoices();originalStopMidi();updatePreviewTimeline()};
+const originalPracticeTick=practiceTick;
+practiceTick=function(){if(!practiceMode)return;if(practiceAutoPlay&&!practicePaused){const t=(performance.now()-practiceStart)/1000*practiceSpeed+practiceOffset;practiceClock=t;midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&t>=n.time-.035){practiceJudged.add(i);practiceScore('perfect');playMidiTone(n.midi,n.duration,n.velocity)}});renderPracticeStats()}originalPracticeTick()};
+const originalDrawPractice=drawPractice;
+function drawSwitchLane(){const canvas=document.getElementById('practiceSwitchLane'),c=canvas.getContext('2d'),w=canvas.clientWidth||640,h=76,d=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.fillStyle='#2a1c35';c.fillRect(0,0,w,h);c.strokeStyle='#eaa2c8';c.lineWidth=2;c.shadowColor='#f7a8d1';c.shadowBlur=10;c.beginPath();c.moveTo(0,h-19);c.lineTo(w,h-19);c.stroke();c.shadowBlur=0;c.fillStyle='#ffe2ef';c.font='12px sans-serif';c.textAlign='left';c.fillText('换调判定线',8,h-27);c.textAlign='center';c.fillStyle='#f8cfe0';c.fillText('当前 MIDI 未包含独立换调事件',w/2,24)}
+drawPractice=function(){originalDrawPractice();drawSwitchLane()};
+const oldElapsedExpr="(performance.now()-practiceStart)/1000+practiceOffset";
+if(typeof practiceTick==='function'){/* speed is applied in the wrapped clock above */}
+updatePreviewTimeline();
+</script>
+</body></html>
