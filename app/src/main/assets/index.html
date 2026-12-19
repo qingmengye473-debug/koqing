@@ -741,4 +741,60 @@ const oldElapsedExpr="(performance.now()-practiceStart)/1000+practiceOffset";
 if(typeof practiceTick==='function'){/* speed is applied in the wrapped clock above */}
 updatePreviewTimeline();
 </script>
-</body></html>
+
+<style id="practice-lock-and-pause-style">
+html.practice-playing,body.practice-playing{height:100%;overflow:hidden!important;overscroll-behavior:none!important;touch-action:pan-x pan-y}
+body.practice-playing{position:fixed;width:100%;inset:0}
+body.practice-playing #page-practice{height:100dvh;overflow:hidden!important;overscroll-behavior:none}
+body.practice-playing #practiceTools{height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+body.practice-playing #practiceCanvas,body.practice-playing #practiceSwitchLane{touch-action:none}
+#practicePauseHold{display:none;position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:10030;width:48px;height:48px;border-radius:50%;border:1px solid #ffd9eb;background:#39243feF;color:#ffe8f2;font-size:21px;box-shadow:0 3px 18px #0008;user-select:none;-webkit-user-select:none;touch-action:none}
+#practicePauseHold.visible{display:block}
+#practicePauseHold .hold-ring{position:absolute;inset:3px;border:2px solid transparent;border-top-color:#ffd0e5;border-radius:50%;transform:rotate(0deg);pointer-events:none}
+#practicePauseHold.charging .hold-ring{animation:pauseCharge 1s linear forwards}
+@keyframes pauseCharge{to{transform:rotate(360deg);border-color:#ffd0e5}}
+#practicePauseMenu{display:none;position:fixed;inset:0;z-index:10040;background:#100817e8;align-items:center;justify-content:center;padding:22px;touch-action:none}
+#practicePauseMenu.open{display:flex}
+#practicePauseMenu .pause-card{width:min(360px,100%);padding:24px;border:1px solid #f5b5ce88;border-radius:20px;background:linear-gradient(145deg,#493044,#21172f);color:#ffe8ef;text-align:center;box-shadow:0 18px 60px #000b}
+#practicePauseMenu h2{margin:0 0 8px}
+#practicePauseMenu p{font-size:12px;opacity:.8}
+#practicePauseMenu .pause-actions{display:grid;gap:10px;margin-top:18px}
+#practicePauseMenu button{border:1px solid #f5b5ce88;border-radius:12px;padding:13px;background:#392a43;color:#fff;font-size:15px}
+#practicePauseMenu button.primary{background:#e8a9c5;color:#321e32}
+</style>
+<button id="practicePauseHold" type="button" aria-label="长按一秒暂停练习"><span>Ⅱ</span><i class="hold-ring"></i></button>
+<div id="practicePauseMenu" role="dialog" aria-modal="true">
+ <div class="pause-card"><h2>练习已暂停</h2><p>选择接下来要做什么</p>
+  <div class="pause-actions">
+   <button class="primary" id="pauseContinue">继续练习</button>
+   <button id="pauseRestart">重新开始</button>
+   <button id="pauseReturn">返回选曲</button>
+  </div>
+ </div>
+</div>
+<script>
+(function(){
+ const hold=document.getElementById('practicePauseHold'),menu=document.getElementById('practicePauseMenu');
+ let holdTimer=null,holdStarted=0,activated=false,scrollY=0;
+ function setPlayLock(on){
+  if(on){scrollY=window.scrollY||0;document.documentElement.classList.add('practice-playing');document.body.classList.add('practice-playing');hold.classList.add('visible')}
+  else{document.documentElement.classList.remove('practice-playing');document.body.classList.remove('practice-playing');hold.classList.remove('visible');window.scrollTo(0,scrollY)}
+ }
+ function showPause(){if(!practiceMode||practicePaused)return;practicePaused=true;practiceOffset=practiceClock;practiceStart=performance.now();practiceHeld.forEach(v=>stopPracticeHold(v.voice));practiceHeld.clear();menu.classList.add('open');hold.classList.remove('charging');updateGameOverlay()}
+ function hidePause(){menu.classList.remove('open');practicePaused=false;practiceOffset=practiceClock;practiceStart=performance.now();practiceRAF=setTimeout(practiceTick,0);updateGameOverlay()}
+ function cancelHold(){if(holdTimer){clearTimeout(holdTimer);holdTimer=null}hold.classList.remove('charging')}
+ hold.addEventListener('pointerdown',e=>{if(!practiceMode||practicePaused)return;e.preventDefault();activated=false;holdStarted=Date.now();hold.classList.add('charging');try{hold.setPointerCapture(e.pointerId)}catch(_){}holdTimer=setTimeout(()=>{activated=true;showPause();cancelHold()},1000)});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>hold.addEventListener(ev,()=>{if(!activated)cancelHold()}));
+ hold.addEventListener('contextmenu',e=>e.preventDefault());
+ document.getElementById('pauseContinue').onclick=hidePause;
+ document.getElementById('pauseRestart').onclick=()=>{menu.classList.remove('open');endPractice(false);launchPractice();setPlayLock(true)};
+ document.getElementById('pauseReturn').onclick=()=>{menu.classList.remove('open');endPractice(false);setPlayLock(false);startPractice()};
+ const oldLaunch=launchPractice;
+ launchPractice=function(){oldLaunch();setPlayLock(true)};
+ const oldEnd=endPractice;
+ endPractice=function(done){oldEnd(done);setPlayLock(false);menu.classList.remove('open');cancelHold()};
+ const oldShowHome=showHome;
+ showHome=function(){if(practiceMode)endPractice(false);setPlayLock(false);oldShowHome()};
+ document.addEventListener('touchmove',e=>{if(document.body.classList.contains('practice-playing')&&!e.target.closest('#practiceTools'))e.preventDefault()},{passive:false});
+})();
+</script></body></html>
