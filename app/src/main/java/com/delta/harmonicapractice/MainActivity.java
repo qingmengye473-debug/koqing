@@ -155,7 +155,7 @@ public class MainActivity extends Activity {
                     result = out.toString("UTF-8");
                     if ("midishow".equals(source)) result = parseMidiShowResults(result);
                 } catch (Exception e) {
-                    result = new JSONObject().put("error", e.getMessage() == null ? "网络连接失败" : e.getMessage()).toString();
+                    result = "{\"error\":" + JSONObject.quote(e.getMessage() == null ? "网络连接失败" : e.getMessage()) + "}";
                 } finally { if (connection != null) connection.disconnect(); }
                 final String payload = result;
                 runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.onMidiSearchResult && window.onMidiSearchResult(" + JSONObject.quote(payload) + ")", null); });
