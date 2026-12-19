@@ -17,6 +17,13 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 
 public class MainActivity extends Activity {
     public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;
@@ -105,6 +112,62 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openUrl(String url) {
             try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)); startActivity(i); } catch (Exception ignored) {}
+        }
+        @JavascriptInterface public void searchMidi(String query) {
+            new Thread(() -> {
+                HttpURLConnection connection = null;
+                String result;
+                try {
+                    String encoded = URLEncoder.encode(query, "UTF-8");
+                    URL url = new URL("https://midisss.com/api.php?action=search&q=" + encoded);
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(18000);
+                    connection.setRequestProperty("Accept", "application/json");
+                    connection.setRequestProperty("User-Agent", "HarmonicaPractice/1.0");
+                    InputStream in = connection.getInputStream();
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buffer = new byte[8192]; int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    in.close();
+                    result = out.toString("UTF-8");
+                } catch (Exception e) {
+                    result = "{\\"error\\":" + JSONObject.quote(e.getMessage() == null ? "网络连接失败" : e.getMessage()) + "}";
+                } finally { if (connection != null) connection.disconnect(); }
+                final String payload = result;
+                runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.onMidiSearchResult && window.onMidiSearchResult(" + JSONObject.quote(payload) + ")", null); });
+            }).start();
+        }
+        @JavascriptInterface public void downloadMidi(String id, String name) {
+            new Thread(() -> {
+                HttpURLConnection connection = null;
+                String encoded = "";
+                String error = null;
+                try {
+                    URL url = new URL("https://midisss.com/api.php?action=get_midi&id=" + URLEncoder.encode(id, "UTF-8"));
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(25000);
+                    connection.setRequestProperty("User-Agent", "HarmonicaPractice/1.0");
+                    InputStream in = connection.getInputStream();
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buffer = new byte[8192]; int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    in.close();
+                    encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                } catch (Exception e) {
+                    error = e.getMessage() == null ? "下载失败" : e.getMessage();
+                } finally { if (connection != null) connection.disconnect(); }
+                final String data = encoded;
+                final String failure = error;
+                runOnUiThread(() -> {
+                    if (webView == null) return;
+                    String js = "window.onMidiDownloadResult && window.onMidiDownloadResult(" + JSONObject.quote(id) + "," + JSONObject.quote(name) + "," + JSONObject.quote(data) + "," + (failure == null ? "null" : JSONObject.quote(failure)) + ")";
+                    webView.evaluateJavascript(js, null);
+                });
+            }).start();
         }
         @JavascriptInterface public void stopOverlay() {
             stopService(new Intent(MainActivity.this, GameOverlayService.class));
