@@ -119,6 +119,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 .song-row button{border:1px solid #f2b4ca66;background:#493044;color:#ffe8ef;border-radius:7px;padding:7px 9px;font-size:11px;flex:0 0 auto}
 .online-midi{border-top:1px solid #f4b7ce33;margin-top:12px;padding-top:12px}.online-midi strong{font-size:13px;color:#ffe5ed}
 .online-search{margin-top:8px}.online-search input{flex:1;min-width:120px;border:1px solid #f2b4ca66;border-radius:8px;background:#21172f;color:#fff;padding:10px;font-size:13px}
+#onlineMidiResults{margin-top:8px;max-height:240px}
 @media(orientation:portrait){.library-panel{margin-bottom:20px}}
 
 </style>
@@ -176,6 +177,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
     <strong>在线寻找 MIDI</strong>
     <div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
     <div class="midi-status" id="onlineMidiStatus">可搜索公开 MIDI 曲库；下载后可导入并保存到本地曲库。</div>
+    <div id="onlineMidiResults" class="song-library"></div>
    </div>
   </section>
  </main>
@@ -464,12 +466,51 @@ async function loadLibrarySong(id){
 document.getElementById('saveSongBtn').addEventListener('click',saveCurrentSong);
 document.getElementById('refreshLibraryBtn').addEventListener('click',renderSongLibrary);
 renderSongLibrary();
-document.getElementById('onlineMidiSearch').addEventListener('click',()=>{
- const q=document.getElementById('onlineMidiQuery').value.trim();if(!q){document.getElementById('onlineMidiStatus').textContent='先输入歌曲名或歌手哦。';return}
- const url='https://midicollection.com/?s='+encodeURIComponent(q);
- document.getElementById('onlineMidiStatus').textContent='已准备搜索「'+q+'」。将打开 MIDI Collection 搜索页；请在曲目页确认版本和授权后下载。';
- if(window.AndroidBridge&&AndroidBridge.openUrl)AndroidBridge.openUrl(url);else window.location.href=url;
-});
+const onlineMidiStatus=document.getElementById('onlineMidiStatus');
+function renderOnlineMidiResults(items){
+ const box=document.getElementById('onlineMidiResults');box.innerHTML='';
+ if(!Array.isArray(items)||!items.length){onlineMidiStatus.textContent='没有找到匹配曲目，试试更短的歌名或英文名。';return}
+ onlineMidiStatus.textContent='找到 '+items.length+' 首 MIDI。选择「下载并导入」即可开始练习。';
+ items.forEach(item=>{
+  const row=document.createElement('div');row.className='song-row';
+  const info=document.createElement('div');info.className='song-info';
+  const name=document.createElement('div');name.className='song-name';name.textContent=item.name||('MIDI #'+item.id);
+  const meta=document.createElement('div');meta.className='song-meta';meta.textContent=(item.notes||'公开曲库 · 用户上传')+(item.average_rating?' · 评分 '+item.average_rating:'');
+  info.append(name,meta);
+  const btn=document.createElement('button');btn.textContent='下载并导入';btn.onclick=()=>downloadOnlineMidi(item.id,item.name||('MIDI_'+item.id+'.mid'),btn);
+  row.append(info,btn);box.append(row);
+ });
+}
+function searchOnlineMidi(){
+ const q=document.getElementById('onlineMidiQuery').value.trim();if(!q){onlineMidiStatus.textContent='先输入歌曲名或歌手哦。';return}
+ if(!window.AndroidBridge||!AndroidBridge.searchMidi){onlineMidiStatus.textContent='当前版本暂不支持内置联网搜索，请更新 APK。';return}
+ onlineMidiStatus.textContent='正在搜索「'+q+'」…';document.getElementById('onlineMidiResults').innerHTML='';
+ AndroidBridge.searchMidi(q);
+}
+function downloadOnlineMidi(id,name,button){
+ if(!window.AndroidBridge||!AndroidBridge.downloadMidi){onlineMidiStatus.textContent='当前版本暂不支持内置下载，请更新 APK。';return}
+ button.disabled=true;button.textContent='下载中…';onlineMidiStatus.textContent='正在下载 '+name+' …';
+ AndroidBridge.downloadMidi(String(id),String(name));
+}
+window.onMidiSearchResult=function(json){
+ try{const data=JSON.parse(json);if(data.error)throw new Error(data.error);renderOnlineMidiResults(data)}
+ catch(e){onlineMidiStatus.textContent='搜索失败：'+e.message+'。可以稍后重试。'}
+};
+window.onMidiDownloadResult=function(id,name,base64,error){
+ if(error){onlineMidiStatus.textContent='下载失败：'+error;return}
+ try{
+  const raw=atob(base64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  const buffer=bytes.buffer,parsed=parseMidi(buffer.slice(0));
+  if(!parsed.notes.length)throw new Error('文件中没有音符');
+  stopMidi();endPractice(false);currentMidiBuffer=buffer;currentMidiFileName=name.endsWith('.mid')?name:name+'.mid';
+  midiNotes=parsed.notes;midiDuration=parsed.duration;midiOffset=0;
+  playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;practiceBtn.disabled=false;document.getElementById('saveSongBtn').disabled=false;
+  midiStatus.textContent='已联网导入：'+currentMidiFileName+' · '+midiNotes.length+' 个音符 · '+midiDuration.toFixed(1)+' 秒';
+  onlineMidiStatus.textContent='下载成功，已自动导入！可点击「保存当前歌曲」加入本地曲库。';
+ }catch(e){onlineMidiStatus.textContent='文件解析失败：'+e.message}
+};
+document.getElementById('onlineMidiSearch').addEventListener('click',searchOnlineMidi);
+document.getElementById('onlineMidiQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchOnlineMidi()});
 
 </script>
 </body></html>
