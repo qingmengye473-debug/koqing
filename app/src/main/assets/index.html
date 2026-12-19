@@ -62,18 +62,64 @@ body{background:radial-gradient(ellipse at 50% 35%,#65405e 0%,#30213d 48%,#17122
 
 
 .top{height:60px;position:relative;z-index:1}.brand-wrap{display:flex;align-items:center;gap:9px;min-width:0}.brand-icon{width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #ffd4e5;box-shadow:0 0 0 3px #f4a8c522,0 0 18px #f08fb866}.brand{font-size:13px;white-space:nowrap}.app:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.38;background:radial-gradient(circle at 8% 18%,#ffdce8 0 1px,transparent 2px),radial-gradient(circle at 91% 24%,#ffdce8 0 1.5px,transparent 2.5px),radial-gradient(circle at 18% 76%,#ffdce8 0 1px,transparent 2px),radial-gradient(circle at 84% 82%,#ffdce8 0 1.5px,transparent 2.5px);background-size:140px 160px,190px 180px,170px 190px,210px 200px}.panel{position:relative;overflow:hidden}.panel:before{content:"";position:absolute;inset:7px;border:1px solid #f4b7ce25;border-radius:17px;pointer-events:none}.mode,.midi-btn,.practice-btn,.auto{transition:transform .12s ease,filter .12s ease}.mode:active,.midi-btn:active,.practice-btn:active,.auto:active{transform:translateY(1px) scale(.98);filter:brightness(1.12)}.readout{text-shadow:0 0 12px #f2a4c455}
+
+/* Unified mobile-first shrine practice layout */
+html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavior:none}
+.app{height:100dvh;min-height:520px;padding:env(safe-area-inset-top) clamp(10px,2vw,28px) env(safe-area-inset-bottom);overflow:hidden}
+.top{height:48px;flex:0 0 48px;z-index:3}
+.brand-wrap{gap:10px}
+.brand-icon{display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border-radius:50%;font-family:serif;font-size:23px;font-weight:700;color:#fff4f7;background:radial-gradient(circle at 35% 25%,#fff5fa,#e9a6c2 42%,#793b60 78%);border:2px solid #ffe3ed;box-shadow:0 0 0 3px #f4a8c522,0 0 18px #f08fb866}
+.stage{flex:1;min-height:0;max-width:1120px;width:100%;justify-content:space-evenly;gap:clamp(7px,1.4vh,14px);padding:4px 0 8px}
+.toolbar{gap:8px;flex:0 0 auto}
+.mode{padding:9px clamp(12px,2vw,22px);min-width:0;font-size:clamp(12px,1.5vw,15px)}
+.auto{position:static;align-self:flex-end;margin:0 2px 0 0;padding:8px 13px;font-size:12px;z-index:2}
+.app{display:flex}
+#autoBtn{position:absolute;right:clamp(10px,2vw,28px);top:9px}
+.panel{width:100%;padding:clamp(10px,2vh,18px) clamp(10px,2vw,24px);border-radius:18px}
+.pads{width:100%;max-width:none;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(5px,1.3vw,16px)}
+.pad{aspect-ratio:1.55;border-radius:14px;max-height:92px;font-size:clamp(23px,4vw,38px);position:relative}
+.pad small{top:auto;bottom:7px;font-size:clamp(10px,1.25vw,13px);color:#ffd9e5}
+.readout{font-size:clamp(12px,1.4vw,15px);min-height:18px}
+#scaleReadout{font-size:clamp(10px,1.15vw,13px);opacity:.88;line-height:1.45}
+.midi-tools{max-width:none;gap:7px}
+.midi-btn{padding:9px clamp(10px,1.8vw,18px);font-size:clamp(11px,1.25vw,14px)}
+.midi-status{font-size:11px}
+.practice-tools{max-width:none;gap:7px}
+.practice-btn{padding:9px 14px;font-size:12px}
+#practiceCanvas{height:clamp(150px,24vh,230px);max-height:230px}
+.practice-stats{font-size:11px}
+#practiceHint{opacity:.72}
+.practice-tools:has(#practiceCanvas[style*="display: block"]){gap:5px}
+@media (orientation:portrait){
+ .app{min-height:600px;overflow:auto}
+ .stage{justify-content:flex-start;gap:16px;padding:12px 0}
+ .pads{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .pad{aspect-ratio:1.25;max-height:110px}
+ #autoBtn{top:58px}
+ .toolbar{margin-top:42px}
+ #practiceCanvas{height:210px}
+}
+@media (max-height:650px) and (orientation:landscape){
+ .top{height:38px;flex-basis:38px}
+ .brand-icon{width:30px;height:30px;flex-basis:30px}
+ .stage{gap:5px}
+ .panel{padding:7px 14px}
+ .pad{max-height:66px}
+ .midi-btn,.practice-btn{padding:6px 11px}
+ #practiceCanvas{height:150px}
+}
 </style>
 </head>
 <body>
 <div class="app">
- <div class="top"><span class="brand-wrap"><img class="brand-icon" src="kitsune-icon.webp" alt=""><span class="brand">白狐神社 · 口琴练习台</span></span><span class="status">触摸按键 · 即时发声</span></div>
- <button class="auto" id="autoBtn">♫ 自动演示</button>
+ <div class="top"><span class="brand-wrap"><span class="brand-icon" aria-hidden="true">狐</span><span class="brand">白狐神社 · 口琴练习台</span></span><span class="status">触摸按键 · 即时发声</span></div>
+ <button class="auto" id="autoBtn">♫ 试听当前音阶</button>
  <main class="stage">
   <div class="toolbar" id="modes">
-   <button class="mode" data-mode="chromatic">半音</button>
-   <button class="mode active" data-mode="up">升调</button>
-   <button class="mode" data-mode="natural">自然音</button>
-   <button class="mode" data-mode="down">降调</button>
+   <button class="mode" data-mode="chromatic">半音阶</button>
+   <button class="mode active" data-mode="up">升调（+2）</button>
+   <button class="mode" data-mode="natural">原调（0）</button>
+   <button class="mode" data-mode="down">降调（−2）</button>
   </div>
   <section class="panel">
    <div class="pads" id="pads">
@@ -87,23 +133,23 @@ body{background:radial-gradient(ellipse at 50% 35%,#65405e 0%,#30213d 48%,#17122
     <button class="pad" data-n="7"><small>i</small>i</button>
    </div>
   </section>
-  <div class="readout" id="readout">当前音：—</div>
+  <div class="readout" id="readout">当前音：—</div><div class="readout" id="scaleReadout">当前调式：升调（+2 半音） · 1=C5　2=D5　3=E5　4=F5　5=G5　6=A5　7=B5　i=C6</div>
   <section class="midi-tools">
    <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi">
    <button class="midi-btn primary" id="importBtn">导入 MIDI</button>
    <button class="midi-btn" id="playBtn" disabled>▶ 播放</button>
    <button class="midi-btn" id="pauseBtn" disabled>Ⅱ 暂停</button>
    <button class="midi-btn" id="stopBtn" disabled>■ 停止</button>
-   <div class="midi-status" id="midiStatus">选择手机中的 .mid / .midi 文件即可自动识别音符</div>
+   <div class="midi-status" id="midiStatus">先导入 MIDI，再开始跟随练习；播放按钮只用于试听曲子</div>
   </section>
 
   <section class="practice-tools" id="practiceTools">
-   <button class="practice-btn" id="practiceBtn" disabled>♫ 跟随练习</button>
-   <button class="practice-btn" id="waitBtn">等待模式：关</button>
-   <button class="practice-btn" id="practiceStopBtn">结束练习</button>
+   <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
+   <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
+   <button class="practice-btn" id="practiceStopBtn">结束</button>
    <canvas id="practiceCanvas" width="640" height="174"></canvas>
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
-   <div class="practice-stats" id="practiceStats"></div>
+   <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符从右向左移动；按对应轨道提示的口琴键。长条需要按住，圆点轻点。</div>
   </section>
  </main>
 
@@ -115,7 +161,7 @@ const names=['C','D','E','F','G','A','B','C'];
 function ensureAudio(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}
 function semitones(i){if(mode==='chromatic')return chromatic[i];if(mode==='natural')return natural[i];if(mode==='up')return natural[i]+2;if(mode==='down')return natural[i]-2;return natural[i]}
 function noteName(i){let midi=60+semitones(i),n=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return n[((midi%12)+12)%12]+(Math.floor(midi/12)-1)}
-function updatePadLabels(){document.querySelectorAll('.pad').forEach((b,i)=>{const small=b.querySelector('small');if(small)small.textContent=noteName(i).replace(/[0-9]/g,'')})}
+function updatePadLabels(){document.querySelectorAll('.pad').forEach((b,i)=>{const small=b.querySelector('small');if(small)small.textContent=noteName(i)});const labels=Array.from({length:8},(_,i)=>(i===7?'i':String(i+1))+'='+noteName(i));document.getElementById('scaleReadout').textContent='当前调式：'+({up:'升调（+2 半音）',natural:'原调（0 半音）',down:'降调（−2 半音）',chromatic:'半音阶（逐半音）'}[mode])+' · '+labels.join('　')}
 updatePadLabels();
 function play(i,button){
  ensureAudio();let midi=60+semitones(i),freq=440*Math.pow(2,(midi-69)/12),now=ctx.currentTime;
@@ -128,12 +174,12 @@ function play(i,button){
  document.getElementById('readout').textContent='当前音：'+noteName(i);
 }
 document.querySelectorAll('.pad').forEach(b=>{const i=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();if(!practicePress(i))play(i,b)});b.addEventListener('pointerup',()=>practiceRelease(i));b.addEventListener('pointercancel',()=>practiceRelease(i));});
-document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));updatePadLabels();document.getElementById('readout').textContent='音阶模式：'+b.textContent}));
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));updatePadLabels();document.getElementById('readout').textContent='已切换：'+b.textContent+'；按键音高已同步更新'}));
 const autoBtn=document.getElementById('autoBtn');
-autoBtn.addEventListener('click',()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 自动演示';return}
- let seq=[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],k=0;autoBtn.textContent='■ 停止演示';
+autoBtn.addEventListener('click',()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 试听当前音阶';return}
+ let seq=[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],k=0;autoBtn.textContent='■ 停止试听';document.getElementById('readout').textContent='正在依次试听当前调式的八个按键';
  const run=()=>{let b=document.querySelector('.pad[data-n="'+seq[k%seq.length]+'"]');play(seq[k%seq.length],b);k++};
- run();autoTimer=setInterval(run,500);
+ run();autoTimer=setInterval(()=>{if(k>=seq.length){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 试听当前音阶';return}run()},500);
 });
 
 let midiNotes=[],midiDuration=0,midiTimers=[],midiStartedAt=0,midiOffset=0,midiPlaying=false,midiPaused=false;
@@ -261,11 +307,11 @@ function practiceTick(){
 function startPractice(){
  if(!midiNotes.length)return;
  stopMidi();cancelAnimationFrame(practiceRAF);practiceMode=true;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
- practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习进行中';practiceStopBtn.textContent='结束练习';
+ practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=requestAnimationFrame(practiceTick);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
- practiceMode=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='♫ 跟随练习';
+ practiceMode=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
 function startPracticeHold(padIndex){
@@ -293,7 +339,7 @@ function practiceRelease(padIndex){
  renderPracticeStats();
 }
 practiceBtn.addEventListener('click',startPractice);
-waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开':'关');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
+waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
 practiceStopBtn.addEventListener('click',()=>endPractice(false));
 practiceProgress.addEventListener('input',()=>{if(!practiceMode)return;practiceClock=midiDuration*(Number(practiceProgress.value)/1000);practiceOffset=practiceClock;practiceStart=performance.now();});
 window.addEventListener('resize',()=>{if(practiceMode)resizePracticeCanvas()});
