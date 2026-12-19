@@ -30,6 +30,9 @@ public class GameOverlayService extends Service {
     private TextView currentText, nextText, pauseButton, collapsedText;
     private ProgressBar progressBar;
     private boolean collapsed = false;
+    private String latestCurrent = "等待练习开始", latestNext = "—";
+    private int latestProgress = 0;
+    private boolean latestPaused = false;
     private int startX, startY;
     private float touchX, touchY;
 
@@ -39,16 +42,12 @@ public class GameOverlayService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_UPDATE.equals(intent.getAction())) {
-            updateContent(intent);
-        } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                stopSelf();
-                return START_NOT_STICKY;
-            }
-            if (panel == null) createPanel();
-            if (intent != null) updateContent(intent);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
+        if (panel == null) createPanel();
+        if (intent != null) updateContent(intent);
         return START_NOT_STICKY;
     }
 
@@ -111,6 +110,10 @@ public class GameOverlayService extends Service {
         controls.addView(pauseButton, new LinearLayout.LayoutParams(0, dp(38), 1));
         controls.addView(forward, new LinearLayout.LayoutParams(0, dp(38), 1));
         root.addView(controls);
+        currentText.setText("当前：" + latestCurrent);
+        nextText.setText("接下来：" + latestNext);
+        progressBar.setProgress(latestProgress);
+        pauseButton.setText(latestPaused ? "继续" : "暂停");
 
         collapsedText = label("狐", 18);
         collapsedText.setGravity(Gravity.CENTER);
@@ -167,11 +170,15 @@ public class GameOverlayService extends Service {
     }
 
     private void updateContent(Intent i) {
+        if (i.getStringExtra(EXTRA_CURRENT) != null) latestCurrent = i.getStringExtra(EXTRA_CURRENT);
+        if (i.getStringExtra(EXTRA_NEXT) != null) latestNext = i.getStringExtra(EXTRA_NEXT);
+        latestProgress = i.getIntExtra(EXTRA_PROGRESS, latestProgress);
+        latestPaused = i.getBooleanExtra(EXTRA_PAUSED, latestPaused);
         if (panel == null || collapsed) return;
-        if (currentText != null) currentText.setText("当前：" + i.getStringExtra(EXTRA_CURRENT));
-        if (nextText != null) nextText.setText("接下来：" + i.getStringExtra(EXTRA_NEXT));
-        if (progressBar != null) progressBar.setProgress(i.getIntExtra(EXTRA_PROGRESS, 0));
-        if (pauseButton != null) pauseButton.setText(i.getBooleanExtra(EXTRA_PAUSED, false) ? "继续" : "暂停");
+        if (currentText != null) currentText.setText("当前：" + latestCurrent);
+        if (nextText != null) nextText.setText("接下来：" + latestNext);
+        if (progressBar != null) progressBar.setProgress(latestProgress);
+        if (pauseButton != null) pauseButton.setText(latestPaused ? "继续" : "暂停");
     }
 
     private void sendControl(String command) {
