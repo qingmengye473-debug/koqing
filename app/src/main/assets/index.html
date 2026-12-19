@@ -182,6 +182,19 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
     <small>当前检测为启发式判断，不代表游戏内实测结果。</small>
    </div>
   </div>
+  <div id="simplifyConfirmModal" class="modal-backdrop" hidden>
+   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="simplifyConfirmTitle">
+    <div class="modal-kicker">⚠️ 自动简化确认</div>
+    <h2 id="simplifyConfirmTitle">简化可能改变原曲效果</h2>
+    <p>为了适配三角洲的八键单音演奏，系统会把部分音符映射到可用按键，并筛除重叠和弦中的部分音符。处理后可能改变原曲旋律、和声、节奏细节，结果不保证与原曲完全一致。</p>
+    <p>原始 MIDI 文件不会被覆盖。你可以继续生成简化练习谱，或返回重新选择。</p>
+    <div class="modal-actions">
+     <button type="button" class="midi-btn primary" id="confirmSimplifyYes">确认简化并导入</button>
+     <button type="button" class="midi-btn" id="confirmSimplifyNo">返回选择</button>
+    </div>
+    <small>建议先保留原谱；简化结果请试听确认。</small>
+   </div>
+  </div>
   <section class="practice-tools" id="practiceTools">
    <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
    <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
@@ -265,6 +278,16 @@ function simplifyMidiForDelta(notes){
  }
  return out.filter(n=>n.duration>=0.035);
 }
+function confirmMidiSimplification(){
+ return new Promise(resolve=>{
+  const modal=document.getElementById('simplifyConfirmModal');
+  modal.hidden=false;
+  const yes=document.getElementById('confirmSimplifyYes'),no=document.getElementById('confirmSimplifyNo');
+  const finish=value=>{modal.hidden=true;yes.removeEventListener('click',onYes);no.removeEventListener('click',onNo);resolve(value)};
+  const onYes=()=>finish(true),onNo=()=>finish(false);
+  yes.addEventListener('click',onYes);no.addEventListener('click',onNo);
+ });
+}
 function askMidiImportChoice(info){
  return new Promise(resolve=>{
   const modal=document.getElementById('midiWarningModal');
@@ -272,7 +295,7 @@ function askMidiImportChoice(info){
   modal.hidden=false;
   const ids=['midiImportOriginal','midiImportWithReport','midiImportSimplified','midiCancelImport'];
   const finish=value=>{modal.hidden=true;ids.forEach((id,i)=>document.getElementById(id).removeEventListener('click',handlers[i]));resolve(value)};
-  const handlers=[()=>finish('original'),()=>finish('report'),()=>finish('simplified'),()=>finish('cancel')];
+  const handlers=[()=>finish('original'),()=>finish('report'),async()=>{modal.hidden=true;const ok=await confirmMidiSimplification();finish(ok?'simplified':'retry')},()=>finish('cancel')];
   ids.forEach((id,i)=>document.getElementById(id).addEventListener('click',handlers[i]));
  });
 }
@@ -284,7 +307,7 @@ fileInput.addEventListener('change',async()=>{
   if(!notes.length)throw new Error('文件中没有可播放的音符');
   let choice='original';
   const fit=estimateDeltaSuitability(notes);
-  if(fit.score<65)choice=await askMidiImportChoice({...fit,total:notes.length});
+  if(fit.score<65){do{choice=await askMidiImportChoice({...fit,total:notes.length});}while(choice==='retry');}
   if(choice==='cancel'){midiStatus.textContent='已取消导入：'+file.name;return}
   const importedNotes=choice==='simplified'?simplifyMidiForDelta(notes):notes;
   if(!importedNotes.length)throw new Error('简化后没有可用音符，请尝试导入原谱');
