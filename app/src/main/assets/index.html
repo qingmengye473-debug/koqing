@@ -36,6 +36,13 @@ body{background:radial-gradient(ellipse at 50% 70%,#5b593e 0%,#28291f 52%,#11140
 .bottom{display:none}
 .hint{opacity:.7}
 @media(min-width:700px){.pads{grid-template-columns:repeat(8,minmax(0,1fr))}.pad{font-size:38px}.panel{padding:28px 20px}.stage{gap:28px}}
+
+.practice-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto;width:100%;max-width:620px}
+.practice-btn{border:1px solid #ffffff45;background:#25271fc9;color:#fff;border-radius:7px;padding:9px 13px;font-size:12px}
+.practice-btn.active{background:#d6d2c8;color:#24241f}
+#practiceCanvas{display:none;width:100%;height:174px;background:#0d100dcc;border:1px solid #ffffff30;border-radius:12px;touch-action:pan-y}
+.practice-stats{display:none;text-align:center;color:#e8dfc9;font-size:12px;line-height:1.7}
+#practiceProgress{display:none;width:100%;accent-color:#e6d5aa}
 </style>
 </head>
 <body>
@@ -92,7 +99,7 @@ function play(i,button){
  button.classList.add('hit');setTimeout(()=>button.classList.remove('hit'),130);
  document.getElementById('readout').textContent='当前音：'+noteName(i);
 }
-document.querySelectorAll('.pad').forEach(b=>{const i=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();play(i,b)})});
+document.querySelectorAll('.pad').forEach(b=>{const i=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();if(!practicePress(i))play(i,b)});b.addEventListener('pointerup',()=>practiceRelease(i));b.addEventListener('pointercancel',()=>practiceRelease(i));});
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));updatePadLabels();document.getElementById('readout').textContent='音阶模式：'+b.textContent}));
 const autoBtn=document.getElementById('autoBtn');
 autoBtn.addEventListener('click',()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 自动演示';return}
@@ -111,10 +118,10 @@ fileInput.addEventListener('change',async()=>{
  try{
   const parsed=parseMidi(await file.arrayBuffer());midiNotes=parsed.notes;midiDuration=parsed.duration;midiOffset=0;
   if(!midiNotes.length)throw new Error('文件中没有可播放的音符');
-  playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;
+  playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;practiceBtn.disabled=false;
   midiStatus.textContent='已识别：'+file.name+' · '+midiNotes.length+' 个音符 · '+midiDuration.toFixed(1)+' 秒';
  }catch(e){midiNotes=[];playBtn.disabled=true;pauseBtn.disabled=true;stopBtn.disabled=true;midiStatus.textContent='读取失败：'+e.message}
- fileInput.value='';
+ practiceBtn.disabled=!midiNotes.length;fileInput.value='';
 });
 function readVar(view,state){let value=0,b;do{if(state.p>=view.byteLength)throw new Error('MIDI 数据不完整');b=view.getUint8(state.p++);value=(value<<7)|(b&127)}while(b&128);return value}
 function parseMidi(buffer){
@@ -185,5 +192,73 @@ pauseBtn.addEventListener('click',()=>{if(!midiPlaying)return;midiOffset=(perfor
 function stopMidi(){midiTimers.forEach(clearTimeout);midiTimers=[];midiPlaying=false;midiPaused=false;midiOffset=0;playBtn.disabled=!midiNotes.length;pauseBtn.disabled=true;stopBtn.disabled=!midiNotes.length;if(midiNotes.length)midiStatus.textContent='已停止 · '+midiNotes.length+' 个音符'}
 stopBtn.addEventListener('click',stopMidi);
 
+
+/* Rhythm practice mode: uses MIDI note durations for sustained notes. */
+let practiceMode=false,waitMode=false,practiceRAF=0,practiceStart=0,practiceOffset=0,practiceClock=0;
+let practiceJudged=new Set(),practiceHeld=new Map(),practiceCounts={perfect:0,good:0,miss:0},practiceCombo=0,practiceMaxCombo=0;
+const practiceBtn=document.getElementById('practiceBtn'),waitBtn=document.getElementById('waitBtn'),practiceStopBtn=document.getElementById('practiceStopBtn');
+const practiceCanvas=document.getElementById('practiceCanvas'),practiceCtx=practiceCanvas.getContext('2d'),practiceProgress=document.getElementById('practiceProgress'),practiceStats=document.getElementById('practiceStats');
+function practiceNow(){return practiceMode?practiceClock:0}
+function practiceScore(kind){practiceCounts[kind]++;if(kind==='miss')practiceCombo=0;else{practiceCombo++;practiceMaxCombo=Math.max(practiceMaxCombo,practiceCombo)}}
+function renderPracticeStats(){const total=practiceCounts.perfect+practiceCounts.good+practiceCounts.miss;const score=practiceCounts.perfect*100+practiceCounts.good*70;const acc=total?Math.round(score/(total*100)*100):100;practiceStats.textContent='准确率 '+acc+'%　连击 '+practiceCombo+'（最高 '+practiceMaxCombo+'）　Perfect '+practiceCounts.perfect+' / Good '+practiceCounts.good+' / Miss '+practiceCounts.miss}
+function resizePracticeCanvas(){const r=practiceCanvas.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);practiceCanvas.width=Math.max(1,Math.floor(r.width*d));practiceCanvas.height=Math.floor(174*d);practiceCtx.setTransform(d,0,0,d,0,0)}
+function drawPractice(){
+ const w=practiceCanvas.clientWidth,h=174;if(!w)return;const c=practiceCtx;c.clearRect(0,0,w,h);
+ const laneH=h/8,lineX=58,scale=(w-lineX-12)/3,now=practiceClock;
+ c.fillStyle='#0d100d';c.fillRect(0,0,w,h);
+ for(let i=0;i<8;i++){const y=i*laneH;c.fillStyle=i%2?'#ffffff08':'#ffffff12';c.fillRect(0,y,w,laneH-1);c.fillStyle='#e7d8b7';c.font='11px sans-serif';c.fillText(String(i+1),8,y+laneH*.65)}
+ c.strokeStyle='#e8d7aa';c.lineWidth=2;c.beginPath();c.moveTo(lineX,0);c.lineTo(lineX,h);c.stroke();
+ c.fillStyle='#e8d7aa';c.fillText('判定线',lineX-20,12);
+ for(let i=0;i<midiNotes.length;i++){const n=midiNotes[i];if(practiceJudged.has(i))continue;const x=lineX+(n.time-now)*scale;if(x>w+30||x<lineX-70)continue;const lane=nearestPad(n.midi),y=lane*laneH+laneH*.22,hh=laneH*.56,isHold=n.duration>=.35,ww=isHold?Math.max(9,n.duration*scale):12;
+ c.fillStyle=isHold?'#d7c08b':'#f2eee3';c.globalAlpha=.9;c.beginPath();if(c.roundRect)c.roundRect(x,y,ww,hh,5);else c.rect(x,y,ww,hh);c.fill();c.globalAlpha=1;
+ }
+ c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(waitMode?'等待模式':'练习模式',w-76,14);
+}
+function practiceTick(){
+ if(!practiceMode)return;
+ let elapsed=(performance.now()-practiceStart)/1000+practiceOffset;
+ if(waitMode){
+  const next=midiNotes.findIndex((n,i)=>!practiceJudged.has(i));
+  if(next>=0){const target=midiNotes[next].time;if(elapsed>=target-.12){elapsed=target;practiceOffset=target;practiceStart=performance.now();}}
+ }
+ practiceClock=Math.min(midiDuration,elapsed);
+ drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
+ if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
+ practiceRAF=requestAnimationFrame(practiceTick);
+}
+function startPractice(){
+ if(!midiNotes.length)return;
+ stopMidi();cancelAnimationFrame(practiceRAF);practiceMode=true;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
+ practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习进行中';practiceStopBtn.textContent='结束练习';
+ resizePracticeCanvas();renderPracticeStats();practiceRAF=requestAnimationFrame(practiceTick);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
+}
+function endPractice(done=false){
+ practiceMode=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='♫ 跟随练习';
+ if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
+}
+function practicePress(padIndex){
+ if(!practiceMode)return false;
+ const now=practiceClock, candidates=[];
+ midiNotes.forEach((n,i)=>{if(practiceJudged.has(i)||nearestPad(n.midi)!==padIndex)return;const delta=Math.abs(n.time-now);if(delta<=.23)candidates.push({n,i,delta})});
+ candidates.sort((a,b)=>a.delta-b.delta);
+ if(!candidates.length){document.getElementById('readout').textContent='未命中：'+noteName(padIndex);return true}
+ const hit=candidates[0],isHold=hit.n.duration>=.35;
+ if(isHold){
+  practiceHeld.set(padIndex,{index:hit.i,note:hit.n,pressedAt:now});document.getElementById('readout').textContent='长音：按住 '+noteName(padIndex)+' 至音符结束';return true;
+ }
+ practiceJudged.add(hit.i);practiceScore(hit.delta<=.09?'perfect':'good');renderPracticeStats();play(padIndex,document.querySelector('.pad[data-n="'+padIndex+'"]'));return true;
+}
+function practiceRelease(padIndex){
+ const held=practiceHeld.get(padIndex);if(!held)return;
+ practiceHeld.delete(padIndex);const elapsed=practiceClock-held.note.time,remain=held.note.duration-elapsed;
+ if(remain<=.16&&elapsed>=held.note.duration-.23){practiceJudged.add(held.index);practiceScore(remain>=-.09?'perfect':'good')}
+ else{practiceJudged.add(held.index);practiceScore('miss')}
+ renderPracticeStats();
+}
+practiceBtn.addEventListener('click',startPractice);
+waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开':'关');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
+practiceStopBtn.addEventListener('click',()=>endPractice(false));
+practiceProgress.addEventListener('input',()=>{if(!practiceMode)return;practiceClock=midiDuration*(Number(practiceProgress.value)/1000);practiceOffset=practiceClock;practiceStart=performance.now();});
+window.addEventListener('resize',()=>{if(practiceMode)resizePracticeCanvas()});
 </script>
 </body></html>
