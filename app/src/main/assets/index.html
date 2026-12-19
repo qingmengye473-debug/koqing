@@ -489,7 +489,7 @@ function practiceTick(){
  if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
  practiceRAF=setTimeout(practiceTick,50);
 }
-function startPractice(){
+function launchPractice(){
  if(!midiNotes.length)return;
  stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';
@@ -525,7 +525,6 @@ function practiceRelease(padIndex){
  else{practiceJudged.add(held.index);practiceScore('miss')}
  renderPracticeStats();
 }
-practiceBtn.addEventListener('click',startPractice);
 waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
 practiceStopBtn.addEventListener('click',()=>endPractice(false));
 
@@ -728,6 +727,7 @@ document.getElementById('practiceGearCancel').onclick=()=>gearModal.classList.re
 document.getElementById('practiceGearSave').onclick=()=>{practiceSpeed=Number(document.getElementById('practiceSpeed').value);waitMode=document.getElementById('practiceWaitSetting').checked;practiceAutoPlay=document.getElementById('practiceAutoSetting').checked;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');gearModal.classList.remove('open');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}};
 document.getElementById('practiceSongCancel').onclick=()=>setupModal.classList.remove('open');
 async function startPractice(){if(!midiNotes.length){midiStatus.textContent='请先导入或从曲库载入一首 MIDI。';return}const box=document.getElementById('practiceSongChoices');box.innerHTML='';const current=document.createElement('button');current.className='practice-song-choice';const a=document.createElement('span');a.textContent='使用当前已载入曲目';const b=document.createElement('small');b.textContent=currentMidiFileName||'当前 MIDI';current.append(a,b);current.onclick=()=>{setupModal.classList.remove('open');launchPractice()};box.append(current);try{const songs=await songDB('getAll');songs.sort((a,b)=>b.savedAt-a.savedAt).forEach(song=>{const btn=document.createElement('button');btn.className='practice-song-choice';const n=document.createElement('span');n.textContent=song.title;const m=document.createElement('small');m.textContent=(song.duration||0).toFixed(1)+' 秒';btn.append(n,m);btn.onclick=async()=>{await loadLibrarySong(song.id);setupModal.classList.remove('open');launchPractice()};box.append(btn)})}catch(e){}setupModal.classList.add('open')}
+practiceBtn.addEventListener('click',startPractice);
 const originalShowHome=showHome;showHome=function(){stopPreviewAndVoices();if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 试听当前音阶'}if(practiceMode)endPractice(false);originalShowHome()};
 const originalShowAppPage=showAppPage;showAppPage=function(name){if(name!=='tools')stopPreviewAndVoices();originalShowAppPage(name)};
 const originalScheduleMidi=scheduleMidi;scheduleMidi=function(from){originalScheduleMidi(from);updatePreviewTimeline()};
