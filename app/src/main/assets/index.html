@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#171914">
-<title>口琴练习台</title>
+<title>狐巫女口琴练习台</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;background:#171914;color:#fff}
@@ -43,6 +43,23 @@ body{background:radial-gradient(ellipse at 50% 70%,#5b593e 0%,#28291f 52%,#11140
 #practiceCanvas{display:none;width:100%;height:174px;background:#0d100dcc;border:1px solid #ffffff30;border-radius:12px;touch-action:pan-y}
 .practice-stats{display:none;text-align:center;color:#e8dfc9;font-size:12px;line-height:1.7}
 #practiceProgress{display:none;width:100%;accent-color:#e6d5aa}
+
+/* Kitsune shrine theme */
+:root{color-scheme:dark;--sakura:#f5a9c5;--red:#bd3657;--cream:#fff0df;--gold:#e8c58a;--night:#21172f}
+html,body{background:#21172f!important;color:var(--cream)}
+body{background:radial-gradient(ellipse at 50% 35%,#65405e 0%,#30213d 48%,#171222 100%)!important}
+.app{background:radial-gradient(ellipse at 50% 0%,#f3a7c51c,transparent 58%)}
+.top{color:#f8e6ee}.brand{color:#ffd0df;text-shadow:0 0 14px #f28ab866;letter-spacing:1.5px}
+.status{color:#f4cbd9}.panel{border:1px solid #f4b7ce66;background:linear-gradient(145deg,#3b2945dd,#21172fe8);box-shadow:0 14px 42px #09061188,inset 0 1px #fff2;border-radius:24px}
+.mode,.midi-btn,.practice-btn,.auto{border:1px solid #f2b4ca66;background:linear-gradient(145deg,#493044,#2b1d36);color:#ffe8ef;box-shadow:0 4px 12px #100a1b66}
+.mode.active,.midi-btn.primary,.practice-btn.active{background:linear-gradient(135deg,#ffdce7,#e99bb7);color:#52253a;border-color:#ffeaf1;box-shadow:0 0 16px #f5a9c555}
+.pad{background:radial-gradient(circle at 35% 25%,#62445c,#2c2039 70%);border:1px solid #f7c4d866;color:#fff0f5;box-shadow:0 5px 16px #0e0919aa,inset 0 1px #fff2}
+.pad small{color:#ffd1df}.pad:active,.pad.hit{background:linear-gradient(145deg,#ffe6ef,#e98cad);color:#57263b;box-shadow:0 0 0 5px #f5a9c533,0 0 22px #ef91b877}.pad:active small,.pad.hit small{color:#74354d}
+.readout{color:#ffe0e9}.harmonica{border-color:#e6b96d;background:linear-gradient(180deg,#7a3a50,#211522 55%,#5a3042);box-shadow:inset 0 2px 3px #ffe2aa66,0 0 18px #f4a8c522}
+.hole{background:radial-gradient(circle at 35% 30%,#fff5ed,#d9b9c3 40%,#302334 72%);border-color:#d6a5b6}
+#practiceCanvas{background:#171222e8;border-color:#f3b4cc66}.practice-stats,.midi-status{color:#f7dce5}#practiceProgress{accent-color:#ef9fbd}
+.practice-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto;width:100%;max-width:620px}
+
 </style>
 </head>
 <body>
@@ -76,6 +93,15 @@ body{background:radial-gradient(ellipse at 50% 70%,#5b593e 0%,#28291f 52%,#11140
    <button class="midi-btn" id="pauseBtn" disabled>Ⅱ 暂停</button>
    <button class="midi-btn" id="stopBtn" disabled>■ 停止</button>
    <div class="midi-status" id="midiStatus">选择手机中的 .mid / .midi 文件即可自动识别音符</div>
+  </section>
+
+  <section class="practice-tools" id="practiceTools">
+   <button class="practice-btn" id="practiceBtn" disabled>♫ 跟随练习</button>
+   <button class="practice-btn" id="waitBtn">等待模式：关</button>
+   <button class="practice-btn" id="practiceStopBtn">结束练习</button>
+   <canvas id="practiceCanvas" width="640" height="174"></canvas>
+   <input id="practiceProgress" type="range" min="0" max="1000" value="0">
+   <div class="practice-stats" id="practiceStats"></div>
   </section>
  </main>
 
