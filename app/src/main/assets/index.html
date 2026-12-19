@@ -818,7 +818,7 @@ async function materialDB(action,value){const db=await openMaterialDB();return n
 let activeMaterialPack=null,materialImages={};
 function materialDataUrl(name){const raw=activeMaterialPack&&activeMaterialPack.files&&activeMaterialPack.files[name];return raw?'data:image/png;base64,'+raw:null}
 function loadMaterialImages(){materialImages={};if(!activeMaterialPack||!activeMaterialPack.files)return;['click.png','hold.png','flick.png','drag.png','hit_fx.png'].forEach(name=>{const src=materialDataUrl(name);if(!src)return;const img=new Image();img.onload=()=>{materialImages[name]=img;if(practiceMode)drawPractice()};img.src=src})}
-function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+),'mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||''}}
+function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+)$','mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||''}}
 function renderMaterialPack(){
  const box=document.getElementById('materialPackInfo'),status=document.getElementById('materialPackStatus');if(!box)return;
  if(!activeMaterialPack){box.innerHTML='<div class="library-empty">当前使用默认主题。尚未启用自定义材质包。</div>';status.textContent='支持 ZIP 导入；只读取 PNG 和 info.yml，不会播放 OGG。';return}
