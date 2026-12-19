@@ -185,7 +185,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <button class="midi-btn" id="playBtn" disabled>▶ 播放</button>
    <button class="midi-btn" id="pauseBtn" disabled>Ⅱ 暂停</button>
    <button class="midi-btn" id="stopBtn" disabled>■ 停止</button>
-   <div class="midi-status" id="midiStatus">先导入 MIDI，再开始跟随练习；播放按钮只用于试听曲子</div>
+   <div class="practice-timeline"><span id="previewCurrent">00:00</span><input id="midiPreviewSeek" type="range" min="0" max="1000" value="0" disabled><span id="previewTotal">00:00</span></div>\n   <div class="midi-status" id="midiStatus">先导入 MIDI，再开始跟随练习；播放按钮只用于试听曲子</div>
    <button class="midi-btn primary" id="analyzePerformanceBtn" disabled>🎭 检测演出适配度</button>
    <div class="performance-report" id="performanceReport">导入曲谱后，可检测它是否适合在三角洲口琴中演奏。</div>
   </section>
@@ -220,10 +220,10 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
   </div>
   <div class="app-page" id="page-practice">
   <section class="practice-tools" id="practiceTools">
-   <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
+   <div class="practice-toolbar"><button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button><button class="practice-btn" id="practiceGearBtn" type="button" aria-label="练习设置">⚙</button>
    <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
-   <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button>
-   <canvas id="practiceCanvas" width="640" height="250"></canvas>
+   <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button></div>
+   <div class="practice-lane-label">音符轨道 · 点击下方八键</div><canvas id="practiceCanvas" width="640" height="250"></canvas><div class="practice-lane-label">换调提示轨道 · 升调 / 降调 / 恢复原调（独立判定）</div><canvas id="practiceSwitchLane" width="640" height="76"></canvas>
    <div class="practice-mode-strip" id="practiceModeStrip"><button data-mode="chromatic">半音阶</button><button data-mode="up">升调 +2</button><button data-mode="natural">原调 0</button><button data-mode="down">降调 −2</button></div>
    <div class="practice-pad-mirror" id="practicePadMirror"></div>
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
@@ -671,4 +671,45 @@ function showHome(){
 document.querySelectorAll('.home-card[data-page]').forEach(b=>b.addEventListener('click',()=>showAppPage(b.dataset.page)));
 document.getElementById('backHomeBtn').addEventListener('click',showHome);
 </script>
-</body></html>
+
+<style id="practice-redesign-style">
+.practice-tools{position:relative}
+.practice-toolbar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.practice-toolbar .practice-btn{min-width:42px}
+.practice-settings{position:fixed;inset:0;background:#100b19d9;z-index:10020;display:none;align-items:center;justify-content:center;padding:18px}
+.practice-settings.open{display:flex}
+.practice-settings-card{width:min(520px,100%);max-height:85dvh;overflow:auto;background:linear-gradient(145deg,#39243f,#21172f);border:1px solid #f6c6df88;border-radius:20px;padding:20px;box-shadow:0 20px 70px #0009}
+.practice-settings-card h3{margin:0 0 16px;color:#ffe4f0}
+.practice-setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #ffffff20}
+.practice-setting-row input[type=range]{width:48%}
+.practice-setting-row input[type=checkbox]{width:22px;height:22px;accent-color:#eaa0c2}
+.practice-setting-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.practice-setting-actions button,.practice-song-choice{border:1px solid #f6c6df66;background:#392a43;color:#fff;border-radius:12px;padding:10px 14px}
+.practice-song-list{display:grid;gap:8px;max-height:48dvh;overflow:auto}
+.practice-song-choice{display:flex;justify-content:space-between;text-align:left;align-items:center}
+.practice-song-choice small{opacity:.7}
+.practice-timeline{display:flex;align-items:center;gap:10px;margin:12px 0}
+.practice-timeline input{flex:1;accent-color:#e99abd}
+.practice-timeline span{font-size:12px;opacity:.8;white-space:nowrap}
+#practiceCanvas{width:100%;height:250px;touch-action:pan-y}
+#practiceSwitchLane{display:block;width:100%;height:76px;margin-top:8px;border:1px solid #f5c5df66;border-radius:14px;background:#281c35}
+.practice-lane-label{font-size:12px;color:#f6cfe0;text-align:left;margin:6px 0 0}
+@media(max-width:600px){.practice-settings-card{padding:16px}.practice-toolbar{gap:6px}}
+</style>
+<div class="practice-settings" id="practiceSetupModal">
+ <div class="practice-settings-card">
+  <h3>选择练习曲目</h3>
+  <div class="practice-song-list" id="practiceSongChoices"></div>
+  <div class="practice-setting-actions"><button type="button" id="practiceSongCancel">取消</button></div>
+ </div>
+</div>
+<div class="practice-settings" id="practiceGearModal">
+ <div class="practice-settings-card">
+  <h3>练习设置</h3>
+  <div class="practice-setting-row"><label for="practiceSpeed">流速</label><input id="practiceSpeed" type="range" min="0.5" max="2" step="0.1" value="1"><strong id="practiceSpeedValue">1.0×</strong></div>
+  <div class="practice-setting-row"><label for="practiceWaitSetting">等待模式</label><input id="practiceWaitSetting" type="checkbox"></div>
+  <div class="practice-setting-row"><label for="practiceAutoSetting">自动演奏</label><input id="practiceAutoSetting" type="checkbox"></div>
+  <div class="practice-setting-actions"><button type="button" id="practiceGearCancel">取消</button><button type="button" id="practiceGearSave">保存设置</button></div>
+ </div>
+</div>
+\n</body></html>
