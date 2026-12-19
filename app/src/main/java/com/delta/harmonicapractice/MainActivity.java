@@ -1,6 +1,12 @@
 package com.delta.harmonicapractice;
 
-import android.app.Activity;\nimport android.content.BroadcastReceiver;\nimport android.content.Context;\nimport android.content.IntentFilter;\nimport android.provider.Settings;\nimport android.os.Build;\nimport android.webkit.JavascriptInterface;
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.provider.Settings;
+import android.os.Build;
+import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -12,7 +18,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-public class MainActivity extends Activity {\n    public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;\n    private BroadcastReceiver overlayReceiver;
+public class MainActivity extends Activity {
+    public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;
+    private BroadcastReceiver overlayReceiver;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -33,7 +41,8 @@ public class MainActivity extends Activity {\n    public static final String ACT
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
-        webView.setWebViewClient(new WebViewClient());\n        webView.addJavascriptInterface(new OverlayBridge(), "AndroidBridge");
+        webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new OverlayBridge(), "AndroidBridge");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
@@ -55,7 +64,8 @@ public class MainActivity extends Activity {\n    public static final String ACT
                 }
             }
         });
-        setContentView(webView);\n        overlayReceiver = new BroadcastReceiver() {
+        setContentView(webView);
+        overlayReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String command = intent.getStringExtra("command");
                 if (webView != null && command != null) {
