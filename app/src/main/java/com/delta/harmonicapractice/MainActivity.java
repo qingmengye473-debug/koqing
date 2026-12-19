@@ -139,6 +139,7 @@ public class MainActivity extends Activity {\n    public static final String ACT
             filePathCallback.onReceiveValue(null);
             filePathCallback = null;
         }
+        if (overlayReceiver != null) { try { unregisterReceiver(overlayReceiver); } catch (Exception ignored) {} overlayReceiver = null; }
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();
