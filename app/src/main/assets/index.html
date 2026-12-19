@@ -176,6 +176,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
     <div class="modal-actions">
      <button type="button" class="midi-btn primary" id="midiImportOriginal">仍然导入原谱</button>
      <button type="button" class="midi-btn" id="midiImportWithReport">导入并查看适配报告</button>
+     <button type="button" class="midi-btn" id="midiImportSimplified">自动简化后导入练习</button>
      <button type="button" class="midi-btn" id="midiCancelImport">取消导入</button>
     </div>
     <small>当前检测为启发式判断，不代表游戏内实测结果。</small>
@@ -248,14 +249,31 @@ function estimateDeltaSuitability(notes){
  const score=Math.round(Math.max(0,Math.min(100,rate*55+range*25+(maxPoly<=1?20:Math.max(0,20-(maxPoly-1)*7)))));
  return {score,matched,inRange,maxPoly,min,max};
 }
+function simplifyMidiForDelta(notes){
+ const pads=natural.map((x,i)=>60+semitones(i));
+ const mapped=notes.map(n=>({...n,midi:pads[nearestPad(n.midi)]}));
+ const times=[...new Set(mapped.flatMap(n=>[n.time,n.time+n.duration]))].sort((a,b)=>a-b);
+ const out=[];
+ for(let i=0;i<times.length-1;i++){
+  const start=times[i],end=times[i+1];if(end-start<0.015)continue;
+  const active=mapped.filter(n=>n.time<end-0.0001&&n.time+n.duration>start+0.0001);
+  if(!active.length)continue;
+  active.sort((a,b)=>(b.velocity||80)-(a.velocity||80)||b.duration-a.duration);
+  const chosen=active[0],last=out[out.length-1];
+  if(last&&last.midi===chosen.midi&&Math.abs(last.time+last.duration-start)<0.025){last.duration=end-last.time}
+  else out.push({time:start,duration:end-start,midi:chosen.midi,velocity:chosen.velocity||80});
+ }
+ return out.filter(n=>n.duration>=0.035);
+}
 function askMidiImportChoice(info){
  return new Promise(resolve=>{
   const modal=document.getElementById('midiWarningModal');
   document.getElementById('midiWarningText').textContent='适配参考分 '+info.score+'/100；音阶匹配 '+Math.round(info.matched*100/info.total)+'%，音域覆盖 '+Math.round(info.inRange*100/info.total)+'%，最多同时 '+info.maxPoly+' 个音。你可以选择如何处理这份曲谱。';
   modal.hidden=false;
-  const finish=value=>{modal.hidden=true;['midiImportOriginal','midiImportWithReport','midiCancelImport'].forEach((id,i)=>document.getElementById(id).removeEventListener('click',handlers[i]));resolve(value)};
-  const handlers=[()=>finish('original'),()=>finish('report'),()=>finish('cancel')];
-  ['midiImportOriginal','midiImportWithReport','midiCancelImport'].forEach((id,i)=>document.getElementById(id).addEventListener('click',handlers[i]));
+  const ids=['midiImportOriginal','midiImportWithReport','midiImportSimplified','midiCancelImport'];
+  const finish=value=>{modal.hidden=true;ids.forEach((id,i)=>document.getElementById(id).removeEventListener('click',handlers[i]));resolve(value)};
+  const handlers=[()=>finish('original'),()=>finish('report'),()=>finish('simplified'),()=>finish('cancel')];
+  ids.forEach((id,i)=>document.getElementById(id).addEventListener('click',handlers[i]));
  });
 }
 fileInput.addEventListener('change',async()=>{
@@ -268,10 +286,12 @@ fileInput.addEventListener('change',async()=>{
   const fit=estimateDeltaSuitability(notes);
   if(fit.score<65)choice=await askMidiImportChoice({...fit,total:notes.length});
   if(choice==='cancel'){midiStatus.textContent='已取消导入：'+file.name;return}
-  currentMidiBuffer=buffer;currentMidiFileName=file.name;midiNotes=notes;midiDuration=parsed.duration;midiOffset=0;
+  const importedNotes=choice==='simplified'?simplifyMidiForDelta(notes):notes;
+  if(!importedNotes.length)throw new Error('简化后没有可用音符，请尝试导入原谱');
+  currentMidiBuffer=buffer;currentMidiFileName=file.name+(choice==='simplified'?'（简化练习）':'');midiNotes=importedNotes;midiDuration=importedNotes.reduce((m,n)=>Math.max(m,n.time+n.duration),0);midiOffset=0;
   playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;practiceBtn.disabled=false;document.getElementById('saveSongBtn').disabled=false;document.getElementById('analyzePerformanceBtn').disabled=false;document.getElementById('performanceReport').textContent='曲谱已载入，点击按钮检测演出适配度。';
-  midiStatus.textContent='已识别：'+file.name+' · '+midiNotes.length+' 个音符 · '+midiDuration.toFixed(1)+' 秒';
-  if(choice==='report')analyzePerformance();
+  midiStatus.textContent='已识别：'+file.name+' · '+midiNotes.length+' 个音符 · '+midiDuration.toFixed(1)+' 秒'+(choice==='simplified'?' · 已自动简化为单音八键练习':'');
+  if(choice==='report'||choice==='simplified')analyzePerformance();
  }catch(e){midiNotes=[];playBtn.disabled=true;pauseBtn.disabled=true;stopBtn.disabled=true;midiStatus.textContent='读取失败：'+e.message}
  practiceBtn.disabled=!midiNotes.length;fileInput.value='';
 });
