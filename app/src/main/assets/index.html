@@ -74,7 +74,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 .mode{padding:9px clamp(12px,2vw,22px);min-width:0;font-size:clamp(12px,1.5vw,15px)}
 .auto{position:static;align-self:flex-end;margin:0 2px 0 0;padding:8px 13px;font-size:12px;z-index:2}
 .app{display:flex}
-#autoBtn{position:absolute;right:clamp(10px,2vw,28px);top:9px}
+
 .panel{width:100%;padding:clamp(10px,2vh,18px) clamp(10px,2vw,24px);border-radius:18px}
 .pads{width:100%;max-width:none;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(5px,1.3vw,16px)}
 .pad{aspect-ratio:1.55;border-radius:14px;max-height:92px;font-size:clamp(23px,4vw,38px);position:relative}
@@ -95,8 +95,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
  .stage{justify-content:flex-start;gap:16px;padding:12px 0}
  .pads{grid-template-columns:repeat(4,minmax(0,1fr))}
  .pad{aspect-ratio:1.25;max-height:110px}
- #autoBtn{top:58px}
- .toolbar{margin-top:42px}
+ .toolbar{margin-top:0}
  #practiceCanvas{height:210px}
 }
 @media (max-height:650px) and (orientation:landscape){
@@ -113,13 +112,13 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 <body>
 <div class="app">
  <div class="top"><span class="brand-wrap"><span class="brand-icon" aria-hidden="true">狐</span><span class="brand">白狐神社 · 口琴练习台</span></span><span class="status">触摸按键 · 即时发声</span></div>
- <button class="auto" id="autoBtn">♫ 试听当前音阶</button>
  <main class="stage">
   <div class="toolbar" id="modes">
    <button class="mode" data-mode="chromatic">半音阶</button>
    <button class="mode active" data-mode="up">升调（+2）</button>
    <button class="mode" data-mode="natural">原调（0）</button>
    <button class="mode" data-mode="down">降调（−2）</button>
+   <button class="auto" id="autoBtn">♫ 试听当前音阶</button>
   </div>
   <section class="panel">
    <div class="pads" id="pads">
