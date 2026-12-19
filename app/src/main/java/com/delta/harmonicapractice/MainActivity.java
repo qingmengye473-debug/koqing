@@ -20,7 +20,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;
-    private BroadcastReceiver overlayReceiver;
+    private BroadcastReceiver overlayReceiver;\n    private boolean overlayPending = false;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
