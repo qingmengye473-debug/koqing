@@ -88,6 +88,27 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+
+        private String parseMidiShowResults(String html) throws Exception {
+            org.json.JSONArray items = new org.json.JSONArray();
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("<a[^>]+href=[\\\"']([^\\\"']*/midi/[^\\\"']+)[\\\"'][^>]*>(.*?)</a>", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(html);
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            while (matcher.find() && items.length() < 20) {
+                String href = matcher.group(1);
+                String title = matcher.group(2).replaceAll("<[^>]+>", "").replace("&nbsp;", " ").replace("&amp;", "&").trim();
+                if (title.length() < 2 || title.length() > 100 || href.contains("/download")) continue;
+                if (href.startsWith("/")) href = "https://www.midishow.com" + href;
+                if (!seen.add(href)) continue;
+                org.json.JSONObject item = new org.json.JSONObject();
+                item.put("id", href);
+                item.put("url", href);
+                item.put("name", title);
+                item.put("notes", "MidiShow 中文曲库 · 进入详情后尝试获取 MIDI");
+                items.put(item);
+            }
+            return items.toString();
+        }
+
     public class OverlayBridge {
         @JavascriptInterface public void startOverlay() {
             runOnUiThread(() -> {
@@ -113,13 +134,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openUrl(String url) {
             try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)); startActivity(i); } catch (Exception ignored) {}
         }
-        @JavascriptInterface public void searchMidi(String query) {
+        @JavascriptInterface public void searchMidi(String query, String source) {
             new Thread(() -> {
                 HttpURLConnection connection = null;
                 String result;
                 try {
                     String encoded = URLEncoder.encode(query, "UTF-8");
-                    URL url = new URL("https://midisss.com/api.php?action=search&q=" + encoded);
+                    URL url = new URL("midishow".equals(source) ? "https://www.midishow.com/search/result?q=" + encoded + "&sort=default" : "https://midisss.com/api.php?action=search&q=" + encoded);
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(12000);
@@ -132,6 +153,7 @@ public class MainActivity extends Activity {
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     in.close();
                     result = out.toString("UTF-8");
+                    if ("midishow".equals(source)) result = parseMidiShowResults(result);
                 } catch (Exception e) {
                     result = new JSONObject().put("error", e.getMessage() == null ? "网络连接失败" : e.getMessage()).toString();
                 } finally { if (connection != null) connection.disconnect(); }
@@ -145,7 +167,7 @@ public class MainActivity extends Activity {
                 String encoded = "";
                 String error = null;
                 try {
-                    URL url = new URL("https://midisss.com/api.php?action=get_midi&id=" + URLEncoder.encode(id, "UTF-8"));
+                    URL url = new URL(id.startsWith("http://") || id.startsWith("https://") ? id : "https://midisss.com/api.php?action=get_midi&id=" + URLEncoder.encode(id, "UTF-8"));
                     connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("GET");
                     connection.setConnectTimeout(15000);
@@ -156,7 +178,31 @@ public class MainActivity extends Activity {
                     byte[] buffer = new byte[8192]; int n;
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                     in.close();
-                    encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                    byte[] downloaded = out.toByteArray();
+                    if (downloaded.length > 8 && downloaded[0] == '<') {
+                        String page = new String(downloaded, "UTF-8");
+                        java.util.regex.Matcher midiLink = java.util.regex.Pattern.compile("(https?://[^\\\\"' ]+\\\\.mid|/midi/file/[0-9]+\\\\.mid)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(page);
+                        if (midiLink.find()) {
+                            String direct = midiLink.group(1);
+                            if (direct.startsWith("/")) direct = "https://www.midishow.com" + direct;
+                            connection.disconnect();
+                            connection = (HttpURLConnection) new URL(direct).openConnection();
+                            connection.setConnectTimeout(15000);
+                            connection.setReadTimeout(25000);
+                            connection.setRequestProperty("User-Agent", "HarmonicaPractice/1.0");
+                            in = connection.getInputStream();
+                            out = new ByteArrayOutputStream();
+                            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                            in.close();
+                            downloaded = out.toByteArray();
+                        } else {
+                            throw new Exception("该曲目可能需要 MidiShow 登录或积分下载，请在详情页确认");
+                        }
+                    }
+                    if (downloaded.length < 14 || downloaded[0] != 'M' || downloaded[1] != 'T' || downloaded[2] != 'h' || downloaded[3] != 'd') {
+                        throw new Exception("来源未返回有效 MIDI 文件，可能需要登录/积分或下载地址已变化");
+                    }
+                    encoded = Base64.encodeToString(downloaded, Base64.NO_WRAP);
                 } catch (Exception e) {
                     error = e.getMessage() == null ? "下载失败" : e.getMessage();
                 } finally { if (connection != null) connection.disconnect(); }
