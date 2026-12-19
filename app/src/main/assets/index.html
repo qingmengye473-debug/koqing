@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#171914">
+<title>口琴练习台</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;background:#171914;color:#fff}
+body{background:radial-gradient(ellipse at 50% 70%,#5b593e 0%,#28291f 52%,#11140f 100%)}
+.app{height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);position:relative}
+.top{height:54px;display:flex;align-items:center;justify-content:space-between;color:#ddd;font-size:14px;letter-spacing:1px}
+.brand{font-weight:700;color:#f0d7a0}.status{opacity:.7;font-size:12px}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,4vh,36px);max-width:760px;width:100%;margin:auto}
+.toolbar{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+.mode{border:1px solid #ffffff20;background:#10120fc9;color:#ddd;border-radius:28px;padding:12px 18px;font-size:14px;min-width:76px}
+.mode.active{background:#d6d2c8;color:#24241f;border-color:#fff;box-shadow:0 0 0 2px #ffffff20}
+.auto{position:absolute;right:18px;top:62px;border:1px solid #ffffff45;background:#25271fc9;color:#fff;border-radius:7px;padding:10px 15px;font-size:13px}
+.panel{border:1px solid #ffffff50;background:#11130f70;border-radius:22px;padding:clamp(18px,4vw,34px) 12px 24px;box-shadow:0 12px 40px #0003}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,3vw,24px);max-width:620px;margin:0 auto}
+.pad{aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;background:#10120fce;color:white;font-size:clamp(28px,7vw,44px);font-weight:650;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 5px 12px #0003;touch-action: manipulation;user-select:none}
+.pad small{position:absolute;top:17%;font-size:11px;font-weight:400;color:#ddd}
+.pad:active,.pad.hit{background:#d5d1c7;color:#222;transform:scale(.96);box-shadow:0 0 0 5px #ffffff24}
+.pad:active small,.pad.hit small{color:#555}
+.readout{text-align:center;color:#e8dfc9;font-size:13px;letter-spacing:1px;min-height:20px}
+.instrument{display:flex;justify-content:center;align-items:center;gap:0;margin:0 auto;width:min(88%,440px);height:72px;transform:rotate(-2deg);filter:drop-shadow(0 10px 9px #0008)}
+.harmonica{width:100%;height:52px;border-radius:7px;background:linear-gradient(180deg,#30251c,#0b0b0a 55%,#3b3024);border:2px solid #b68b49;display:flex;align-items:center;justify-content:space-evenly;padding:7px 12px;box-shadow:inset 0 2px 3px #f4d18a55}
+.hole{height:17px;flex:1;margin:0 2px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#a8a8a8 40%,#343434 72%);border:1px solid #777}
+.bottom{height:48px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:12px}
+.hint{opacity:.7}
+@media(min-width:700px){.pads{grid-template-columns:repeat(8,minmax(0,1fr))}.pad{font-size:38px}.panel{padding:28px 20px}.stage{gap:28px}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="top"><span class="brand">口琴练习台</span><span class="status">触摸按键 · 即时发声</span></div>
+ <button class="auto" id="autoBtn">♫ 自动演示</button>
+ <main class="stage">
+  <div class="toolbar" id="modes">
+   <button class="mode" data-mode="chromatic">半音</button>
+   <button class="mode active" data-mode="up">升调</button>
+   <button class="mode" data-mode="natural">自然音</button>
+   <button class="mode" data-mode="down">降调</button>
+  </div>
+  <section class="panel">
+   <div class="pads" id="pads">
+    <button class="pad" data-n="0"><small>1</small>1</button>
+    <button class="pad" data-n="1"><small>2</small>2</button>
+    <button class="pad" data-n="2"><small>3</small>3</button>
+    <button class="pad" data-n="3"><small>4</small>4</button>
+    <button class="pad" data-n="4"><small>5</small>5</button>
+    <button class="pad" data-n="5"><small>6</small>6</button>
+    <button class="pad" data-n="6"><small>7</small>7</button>
+    <button class="pad" data-n="7"><small>i</small>i</button>
+   </div>
+  </section>
+  <div class="readout" id="readout">当前音：—</div>
+  <div class="instrument"><div class="harmonica" id="harmonica">
+   <i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i><i class="hole"></i>
+  </div></div>
+ </main>
+ <div class="bottom"><span class="hint">按住或点击数字键演奏</span></div>
+</div>
+<script>
+let ctx=null,mode='up',activeOsc=[],autoTimer=null;
+const natural=[0,2,4,5,7,9,11,12],chromatic=[0,1,2,3,4,5,6,7];
+const names=['C','D','E','F','G','A','B','C'];
+function ensureAudio(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}
+function semitones(i){if(mode==='chromatic')return chromatic[i];if(mode==='natural')return natural[i];if(mode==='up')return natural[i]+2;if(mode==='down')return natural[i]-2;return natural[i]}
+function noteName(i){let midi=60+semitones(i),n=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];return n[((midi%12)+12)%12]+(Math.floor(midi/12)-1)}
+function play(i,button){
+ ensureAudio();let midi=60+semitones(i),freq=440*Math.pow(2,(midi-69)/12),now=ctx.currentTime;
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+ osc.type='sawtooth';osc.frequency.setValueAtTime(freq,now);
+ filter.type='lowpass';filter.frequency.value=2100;
+ gain.gain.setValueAtTime(0.0001,now);gain.gain.exponentialRampToValueAtTime(.17,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.8);
+ osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.82);
+ button.classList.add('hit');setTimeout(()=>button.classList.remove('hit'),130);
+ document.getElementById('readout').textContent='当前音：'+noteName(i);
+}
+document.querySelectorAll('.pad').forEach(b=>{const i=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();play(i,b)})});
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('readout').textContent='音阶模式：'+b.textContent}));
+const autoBtn=document.getElementById('autoBtn');
+autoBtn.addEventListener('click',()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;autoBtn.textContent='♫ 自动演示';return}
+ let seq=[0,1,2,3,4,5,6,7,6,5,4,3,2,1,0],k=0;autoBtn.textContent='■ 停止演示';
+ const run=()=>{let b=document.querySelector('.pad[data-n="'+seq[k%seq.length]+'"]');play(seq[k%seq.length],b);k++};
+ run();autoTimer=setInterval(run,500);
+});
+</script>
+</body></html>
