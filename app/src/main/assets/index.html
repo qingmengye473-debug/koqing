@@ -122,7 +122,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 .source-switch{display:flex;gap:8px;margin-top:9px}.source-choice{flex:1;border:1px solid #f2b4ca66;border-radius:9px;padding:9px 8px;background:#21172f;color:#f8dce7;font-size:12px}.source-choice.active{background:linear-gradient(135deg,#ffdce7,#e99bb7);color:#52253a;border-color:#ffeaf1;box-shadow:0 0 12px #f5a9c555;font-weight:700}#onlineMidiResults{margin-top:8px;max-height:240px}
 @media(orientation:portrait){.library-panel{margin-bottom:20px}}
 
-</style>
+.performance-report{margin-top:10px;padding:12px;border:1px solid #d9b6c4;border-radius:12px;background:#fff8fb;color:#44343b;font-size:13px;line-height:1.6}.performance-grade{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:15px}.performance-grade strong{color:#a34869}.performance-metrics{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}.performance-metrics span{padding:4px 7px;border-radius:8px;background:#f4e5ec}.performance-report ul{padding-left:20px;margin:8px 0}.performance-report small{color:#88747d}</style>
 </head>
 <body>
 <div class="app">
@@ -155,6 +155,8 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <button class="midi-btn" id="pauseBtn" disabled>Ⅱ 暂停</button>
    <button class="midi-btn" id="stopBtn" disabled>■ 停止</button>
    <div class="midi-status" id="midiStatus">先导入 MIDI，再开始跟随练习；播放按钮只用于试听曲子</div>
+   <button class="midi-btn primary" id="analyzePerformanceBtn" disabled>🎭 检测演出适配度</button>
+   <div class="performance-report" id="performanceReport">导入曲谱后，可检测它是否适合在三角洲口琴中演奏。</div>
   </section>
 
   <section class="practice-tools" id="practiceTools">
@@ -221,7 +223,7 @@ fileInput.addEventListener('change',async()=>{
  try{
   currentMidiBuffer=await file.arrayBuffer();currentMidiFileName=file.name;const parsed=parseMidi(currentMidiBuffer);midiNotes=parsed.notes;midiDuration=parsed.duration;midiOffset=0;
   if(!midiNotes.length)throw new Error('文件中没有可播放的音符');
-  playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;practiceBtn.disabled=false;document.getElementById('saveSongBtn').disabled=false;
+  playBtn.disabled=false;pauseBtn.disabled=true;stopBtn.disabled=false;practiceBtn.disabled=false;document.getElementById('saveSongBtn').disabled=false;document.getElementById('analyzePerformanceBtn').disabled=false;document.getElementById('performanceReport').textContent='曲谱已载入，点击按钮检测演出适配度。';
   midiStatus.textContent='已识别：'+file.name+' · '+midiNotes.length+' 个音符 · '+midiDuration.toFixed(1)+' 秒';
  }catch(e){midiNotes=[];playBtn.disabled=true;pauseBtn.disabled=true;stopBtn.disabled=true;midiStatus.textContent='读取失败：'+e.message}
  practiceBtn.disabled=!midiNotes.length;fileInput.value='';
@@ -267,6 +269,26 @@ function parseMidi(buffer){
  const notes=allNotes.map(n=>({time:secondsAt(n.start),duration:Math.max(.07,secondsAt(n.end)-secondsAt(n.start)),midi:n.midi,velocity:n.velocity}));
  return {notes,duration:notes.reduce((m,n)=>Math.max(m,n.time+n.duration),0),format};
 }
+function analyzePerformance(){
+ if(!midiNotes.length)return;
+ const pads=natural.map((x,i)=>60+semitones(i));
+ const pcs=pads.map(n=>((n%12)+12)%12),min=Math.min(...pads),max=Math.max(...pads);
+ let pitchMatch=0,inRange=0,short=0,long=0;const events=[],buckets={};
+ for(const n of midiNotes){const pc=((n.midi%12)+12)%12;if(pcs.includes(pc))pitchMatch++;if(n.midi>=min&&n.midi<=max)inRange++;if(n.duration<.12)short++;if(n.duration>=.35)long++;events.push([n.time,1],[n.time+n.duration,-1]);const b=Math.floor(n.time);buckets[b]=(buckets[b]||0)+1;}
+ events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let active=0,maxPoly=0;for(const e of events){active+=e[1];maxPoly=Math.max(maxPoly,active)}
+ const rate=pitchMatch/midiNotes.length,range=inRange/midiNotes.length,peak=Math.max(0,...Object.values(buckets));
+ const score=Math.round(Math.max(0,Math.min(100,rate*55+range*25+(maxPoly<=1?20:Math.max(0,20-(maxPoly-1)*7))-Math.max(0,peak-4)*5)));
+ const grade=score>=85?'很适合':score>=65?'稍作调整后适合':score>=45?'改编后再演奏':'不太适合直接演奏';
+ const warnings=[];if(pitchMatch<midiNotes.length)warnings.push('有 '+(midiNotes.length-pitchMatch)+' 个音不属于当前八键音阶，会被近似替代。');
+ if(inRange<midiNotes.length)warnings.push('有 '+(midiNotes.length-inRange)+' 个音超出当前按键音域（'+min+'–'+max+' MIDI），建议移调。');
+ if(maxPoly>1)warnings.push('最多 '+maxPoly+' 个音同时发声，建议提取主旋律，避免和弦。');
+ if(peak>5)warnings.push('最密集的 1 秒内约有 '+peak+' 次起音，操作可能偏快。');
+ if(short>midiNotes.length*.2)warnings.push('短促音符较多（'+short+' 个），连续点击可能比较吃力。');
+ if(!warnings.length)warnings.push('未发现明显的音域、半音或复音障碍。');
+ const box=document.getElementById('performanceReport');
+ box.innerHTML='<div class="performance-grade"><strong>'+grade+'</strong><span>适配参考分 '+score+'/100</span></div><div class="performance-metrics"><span>音阶匹配 '+Math.round(rate*100)+'%</span><span>音域覆盖 '+Math.round(range*100)+'%</span><span>最高同时音数 '+maxPoly+'</span><span>短音 '+short+' · 长音 '+long+'</span></div><p>检测配置：'+mode+'；分析 '+midiNotes.length+' 个音符。</p><ul>'+warnings.map(x=>'<li>'+x+'</li>').join('')+'</ul><small>启发式评估，非游戏实测；切换调式后请重新检测。</small>';
+}
+document.getElementById('analyzePerformanceBtn').addEventListener('click',analyzePerformance);
 function nearestPad(midi){
  const pcs=natural.map((x,i)=>({i,pc:((60+semitones(i))%12+12)%12}));
  let best=0,dist=99;for(const x of pcs){let d=Math.abs(((midi%12)-x.pc+18)%12-6);if(d<dist){dist=d;best=x.i}}return best;
