@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
                     byte[] buffer = new byte[8192];
                     while ((entry = zip.getNextEntry()) != null) {
                         if (entry.isDirectory()) continue;
-                        String path = entry.getName().replace('\\\\', '/');
+                        String path = entry.getName().replace('\\', '/');
                         String lower = path.toLowerCase(java.util.Locale.ROOT);
                         boolean png = lower.endsWith(".png");
                         boolean yml = lower.endsWith("info.yml") || lower.endsWith("info.yaml");
