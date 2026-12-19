@@ -145,7 +145,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
   <section class="practice-tools" id="practiceTools">
    <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
    <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
-   <button class="practice-btn" id="practiceStopBtn">结束</button>
+   <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button>
    <canvas id="practiceCanvas" width="640" height="174"></canvas>
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
    <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符从右向左移动；按对应轨道提示的口琴键。长条需要按住，圆点轻点。</div>
@@ -267,7 +267,7 @@ stopBtn.addEventListener('click',stopMidi);
 
 
 /* Rhythm practice mode: uses MIDI note durations for sustained notes. */
-let practiceMode=false,waitMode=false,practiceRAF=0,practiceStart=0,practiceOffset=0,practiceClock=0;
+let practiceMode=false,waitMode=false,practiceRAF=0,practiceStart=0,practiceOffset=0,practiceClock=0,practicePaused=false,lastOverlayUpdate=0;
 let practiceJudged=new Set(),practiceHeld=new Map(),practiceCounts={perfect:0,good:0,miss:0},practiceCombo=0,practiceMaxCombo=0;
 const practiceBtn=document.getElementById('practiceBtn'),waitBtn=document.getElementById('waitBtn'),practiceStopBtn=document.getElementById('practiceStopBtn');
 const practiceCanvas=document.getElementById('practiceCanvas'),practiceCtx=practiceCanvas.getContext('2d'),practiceProgress=document.getElementById('practiceProgress'),practiceStats=document.getElementById('practiceStats');
@@ -310,28 +310,28 @@ function drawPractice(){
 }
 function practiceTick(){
  if(!practiceMode)return;
- let elapsed=(performance.now()-practiceStart)/1000+practiceOffset;
+ let elapsed=practicePaused?practiceClock:(performance.now()-practiceStart)/1000+practiceOffset;
  // Long notes already being held must be allowed to run to their release point.
  for(const [pad,held] of practiceHeld){if(elapsed>held.note.time+held.note.duration+.20){practiceHeld.delete(pad);practiceJudged.add(held.index);practiceScore('miss')}}
  if(waitMode){
   const next=midiNotes.findIndex((n,i)=>!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i));
   if(next>=0){const target=midiNotes[next].time;if(elapsed>=target-.12){elapsed=target;practiceOffset=target;practiceStart=performance.now();}}
- }else{
+ }else if(!waitMode&&!practicePaused){
   midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i)&&elapsed>n.time+.23){practiceJudged.add(i);practiceScore('miss')}});
  }
  practiceClock=Math.min(midiDuration,elapsed);
- renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
+ renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));\n updateGameOverlay();
  if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
  practiceRAF=requestAnimationFrame(practiceTick);
 }
 function startPractice(){
  if(!midiNotes.length)return;
- stopMidi();cancelAnimationFrame(practiceRAF);practiceMode=true;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
+ stopMidi();cancelAnimationFrame(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=requestAnimationFrame(practiceTick);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
- practiceMode=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
+ practiceMode=false;practicePaused=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
 function startPracticeHold(padIndex){
@@ -360,7 +360,40 @@ function practiceRelease(padIndex){
 }
 practiceBtn.addEventListener('click',startPractice);
 waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
-practiceStopBtn.addEventListener('click',()=>endPractice(false));
+practiceStopBtn.addEventListener('click',()=>endPractice(false));\n
+const overlayBtn=document.getElementById('overlayBtn');
+function updateGameOverlay(){
+ if(!window.AndroidBridge||!practiceMode)return;
+ const now=practiceClock;
+ const pending=midiNotes.map((n,i)=>({n,i})).filter(x=>!practiceJudged.has(x.i));
+ const current=pending.find(x=>x.n.time<=now+.15)||pending[0];
+ const next=pending.filter(x=>!current||x.i!==current.i).slice(0,3).map(x=>noteName(nearestPad(x.n.midi))).join(' · ')||'曲目即将结束';
+ const currentLabel=current?noteName(nearestPad(current.n.midi)):'已完成';
+ if(performance.now()-lastOverlayUpdate>260){
+  lastOverlayUpdate=performance.now();
+  try{AndroidBridge.updateOverlay(currentLabel,next,Math.round(now/Math.max(.01,midiDuration)*1000),practicePaused)}catch(e){}
+ }
+}
+window.overlayCommand=function(command){
+ if(command==='pause'){
+  practicePaused=!practicePaused;
+  if(!practicePaused){practiceOffset=practiceClock;practiceStart=performance.now()}
+ }else if(command==='back'||command==='forward'){
+  const delta=command==='back'?-5:5;
+  practiceClock=Math.max(0,Math.min(midiDuration,practiceClock+delta));
+  practiceOffset=practiceClock;practiceStart=performance.now();
+ }else if(command==='hide'){
+  try{AndroidBridge.stopOverlay()}catch(e){}
+ }
+ updateGameOverlay();drawPractice();
+};
+overlayBtn.addEventListener('click',()=>{
+ if(!midiNotes.length){midiStatus.textContent='请先导入 MIDI 曲目，再开启游戏内辅助';return}
+ if(!practiceMode)startPractice();
+ if(window.AndroidBridge){midiStatus.textContent='正在开启游戏悬浮辅助；首次使用请授予悬浮窗权限';try{AndroidBridge.startOverlay()}catch(e){midiStatus.textContent='无法启动悬浮窗：'+e.message}}
+ else midiStatus.textContent='当前运行环境不支持 Android 悬浮窗';
+});
+
 practiceProgress.addEventListener('input',()=>{if(!practiceMode)return;practiceClock=midiDuration*(Number(practiceProgress.value)/1000);practiceOffset=practiceClock;practiceStart=performance.now();});
 window.addEventListener('resize',()=>{if(practiceMode)resizePracticeCanvas()});
 </script>
