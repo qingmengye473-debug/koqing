@@ -323,11 +323,11 @@ function practiceTick(){
  renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
  updateGameOverlay();
  if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
- practiceRAF=requestAnimationFrame(practiceTick);
+ practiceRAF=setTimeout(practiceTick,50);
 }
 function startPractice(){
  if(!midiNotes.length)return;
- stopMidi();cancelAnimationFrame(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
+ stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=requestAnimationFrame(practiceTick);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
