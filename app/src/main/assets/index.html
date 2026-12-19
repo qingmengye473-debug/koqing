@@ -629,7 +629,15 @@ function downloadOnlineMidi(id,name,button){
 }
 window.onMidiSearchResult=function(json){
  try{const data=JSON.parse(json);if(data.error)throw new Error(data.error);renderOnlineMidiResults(data)}
- catch(e){onlineMidiStatus.textContent='搜索失败：'+e.message+'。可以稍后重试。'}
+ catch(e){
+  onlineMidiStatus.textContent='搜索失败：'+e.message;
+  if(document.querySelector("#onlineMidiSources .source-choice.active")?.dataset.source==='midishow'){
+   const box=document.getElementById('onlineMidiResults');box.innerHTML='';
+   const btn=document.createElement('button');btn.className='midi-btn primary';btn.textContent='浏览器打开 MidiShow 搜索';
+   btn.onclick=()=>{const q=document.getElementById('onlineMidiQuery').value.trim();if(window.AndroidBridge?.openUrl)AndroidBridge.openUrl('https://www.midishow.com/search/result?q='+encodeURIComponent(q)+'&sort=default')};
+   box.append(btn);
+  }
+ }
 };
 window.onMidiDownloadResult=function(id,name,base64,error){
  if(error){onlineMidiStatus.textContent='下载失败：'+error;return}
