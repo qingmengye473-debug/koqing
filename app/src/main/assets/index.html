@@ -119,7 +119,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
 .song-row button{border:1px solid #f2b4ca66;background:#493044;color:#ffe8ef;border-radius:7px;padding:7px 9px;font-size:11px;flex:0 0 auto}
 .online-midi{border-top:1px solid #f4b7ce33;margin-top:12px;padding-top:12px}.online-midi strong{font-size:13px;color:#ffe5ed}
 .online-search{margin-top:8px}.online-search input{flex:1;min-width:120px;border:1px solid #f2b4ca66;border-radius:8px;background:#21172f;color:#fff;padding:10px;font-size:13px}
-#onlineMidiResults{margin-top:8px;max-height:240px}
+.source-switch{display:flex;gap:8px;margin-top:9px}.source-choice{flex:1;border:1px solid #f2b4ca66;border-radius:9px;padding:9px 8px;background:#21172f;color:#f8dce7;font-size:12px}.source-choice.active{background:linear-gradient(135deg,#ffdce7,#e99bb7);color:#52253a;border-color:#ffeaf1;box-shadow:0 0 12px #f5a9c555;font-weight:700}#onlineMidiResults{margin-top:8px;max-height:240px}
 @media(orientation:portrait){.library-panel{margin-bottom:20px}}
 
 </style>
@@ -175,7 +175,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <div id="songLibrary" class="song-library"><div class="library-empty">导入 MIDI 后，可以保存到这里，之后随时练习。</div></div>
    <div class="online-midi">
     <strong>在线寻找 MIDI</strong>
-    <div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><select id="onlineMidiSource" aria-label="曲库来源" style="border:1px solid #f2b4ca66;border-radius:8px;background:#21172f;color:#fff;padding:10px;font-size:12px"><option value="midisss">MIDIssS</option><option value="midishow">MidiShow（中文曲库）</option></select><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
+    <div class="source-switch" id="onlineMidiSources" role="group" aria-label="选择曲谱来源"><button type="button" class="source-choice active" data-source="midisss">MIDIssS</button><button type="button" class="source-choice" data-source="midishow">MidiShow · 中文曲库</button></div><div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
     <div class="midi-status" id="onlineMidiStatus">可搜索公开 MIDI 曲库；下载后可导入并保存到本地曲库。</div>
     <div id="onlineMidiResults" class="song-library"></div>
    </div>
@@ -485,7 +485,7 @@ function searchOnlineMidi(){
  const q=document.getElementById('onlineMidiQuery').value.trim();if(!q){onlineMidiStatus.textContent='先输入歌曲名或歌手哦。';return}
  if(!window.AndroidBridge||!AndroidBridge.searchMidi){onlineMidiStatus.textContent='当前版本暂不支持内置联网搜索，请更新 APK。';return}
  onlineMidiStatus.textContent='正在搜索「'+q+'」…';document.getElementById('onlineMidiResults').innerHTML='';
- AndroidBridge.searchMidi(q,document.getElementById("onlineMidiSource").value);
+ AndroidBridge.searchMidi(q,document.querySelector("#onlineMidiSources .source-choice.active").dataset.source);
 }
 function downloadOnlineMidi(id,name,button){
  if(!window.AndroidBridge||!AndroidBridge.downloadMidi){onlineMidiStatus.textContent='当前版本暂不支持内置下载，请更新 APK。';return}
@@ -509,6 +509,11 @@ window.onMidiDownloadResult=function(id,name,base64,error){
   onlineMidiStatus.textContent='下载成功，已自动导入！可点击「保存当前歌曲」加入本地曲库。';
  }catch(e){onlineMidiStatus.textContent='文件解析失败：'+e.message}
 };
+document.querySelectorAll('#onlineMidiSources .source-choice').forEach(button=>button.addEventListener('click',()=>{
+ document.querySelectorAll('#onlineMidiSources .source-choice').forEach(item=>item.classList.toggle('active',item===button));
+ onlineMidiStatus.textContent='已切换曲谱来源：'+(button.dataset.source==='midishow'?'MidiShow 中文曲库':'MIDIssS')+'。输入歌曲名后点击搜索。';
+ document.getElementById('onlineMidiResults').innerHTML='';
+}));
 document.getElementById('onlineMidiSearch').addEventListener('click',searchOnlineMidi);
 document.getElementById('onlineMidiQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchOnlineMidi()});
 
