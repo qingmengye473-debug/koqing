@@ -40,7 +40,8 @@ body{background:radial-gradient(ellipse at 50% 70%,#5b593e 0%,#28291f 52%,#11140
 .practice-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto;width:100%;max-width:620px}
 .practice-btn{border:1px solid #ffffff45;background:#25271fc9;color:#fff;border-radius:7px;padding:9px 13px;font-size:12px}
 .practice-btn.active{background:#d6d2c8;color:#24241f}
-#practiceCanvas{display:none;width:100%;height:174px;background:#0d100dcc;border:1px solid #ffffff30;border-radius:12px;touch-action:pan-y}
+#practiceCanvas{display:none;width:100%;height:250px;background:linear-gradient(180deg,#21172f,#38233f 65%,#24172f);border:1px solid #e8b6cf66;border-radius:14px;touch-action:pan-y}
+.practice-pad-mirror{display:none;width:100%;margin:8px auto 4px}.practice-pad-mirror.active{display:block}.practice-pad-mirror .pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.practice-pad-mirror .pad{min-width:0;padding:13px 2px;font-size:13px}.practice-mode-strip{display:none;justify-content:center;flex-wrap:wrap;gap:6px;margin:6px 0}.practice-mode-strip.active{display:flex}.practice-mode-strip button{border:1px solid #e9b9cf88;background:#35243f;color:#ffe8f0;border-radius:9px;padding:7px 10px;font-size:11px}.practice-mode-strip button.active{background:#e8a9c5;color:#321e32}
 .practice-stats{display:none;text-align:center;color:#e8dfc9;font-size:12px;line-height:1.7}
 #practiceProgress{display:none;width:100%;accent-color:#e6d5aa}
 
@@ -222,9 +223,11 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <button class="practice-btn" id="practiceBtn" disabled>▶ 开始练习</button>
    <button class="practice-btn" id="waitBtn">等待模式：关闭</button>
    <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button>
-   <canvas id="practiceCanvas" width="640" height="174"></canvas>
+   <canvas id="practiceCanvas" width="640" height="250"></canvas>
+   <div class="practice-mode-strip" id="practiceModeStrip"><button data-mode="chromatic">半音阶</button><button data-mode="up">升调 +2</button><button data-mode="natural">原调 0</button><button data-mode="down">降调 −2</button></div>
+   <div class="practice-pad-mirror" id="practicePadMirror"></div>
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
-   <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符从右向左移动；按对应轨道提示的口琴键。长条需要按住，圆点轻点。</div>
+   <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符向下落向固定判定线；点击下方对应的八键，长条音符需要按住。按键顺序与三角洲口琴完全一致。</div>
   </section>
   </div>
   <div class="app-page" id="page-library">
@@ -441,39 +444,33 @@ const practiceCanvas=document.getElementById('practiceCanvas'),practiceCtx=pract
 function practiceNow(){return practiceMode?practiceClock:0}
 function practiceScore(kind){practiceCounts[kind]++;if(kind==='miss')practiceCombo=0;else{practiceCombo++;practiceMaxCombo=Math.max(practiceMaxCombo,practiceCombo)}}
 function renderPracticeStats(){const total=practiceCounts.perfect+practiceCounts.good+practiceCounts.miss;const score=practiceCounts.perfect*100+practiceCounts.good*70;const acc=total?Math.round(score/(total*100)*100):100;practiceStats.textContent='准确率 '+acc+'%　连击 '+practiceCombo+'（最高 '+practiceMaxCombo+'）　Perfect '+practiceCounts.perfect+' / Good '+practiceCounts.good+' / Miss '+practiceCounts.miss}
-function resizePracticeCanvas(){const r=practiceCanvas.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);practiceCanvas.width=Math.max(1,Math.floor(r.width*d));practiceCanvas.height=Math.floor(174*d);practiceCtx.setTransform(d,0,0,d,0,0)}
+function resizePracticeCanvas(){const r=practiceCanvas.getBoundingClientRect();const d=Math.min(2,window.devicePixelRatio||1);practiceCanvas.width=Math.max(1,Math.floor(r.width*d));practiceCanvas.height=Math.floor(250*d);practiceCtx.setTransform(d,0,0,d,0,0)}
 function drawPractice(){
- const w=practiceCanvas.clientWidth,h=174;if(!w)return;const c=practiceCtx;c.clearRect(0,0,w,h);
- const laneH=h/8,lineX=58,scale=(w-lineX-12)/3,now=practiceClock;
- c.fillStyle='#0d100d';c.fillRect(0,0,w,h);
- for(let i=0;i<8;i++){const y=i*laneH;c.fillStyle=i%2?'#ffffff08':'#ffffff12';c.fillRect(0,y,w,laneH-1);c.fillStyle='#e7d8b7';c.font='11px sans-serif';c.fillText(String(i+1),8,y+laneH*.65)}
- c.strokeStyle='#e8d7aa';c.lineWidth=2;c.beginPath();c.moveTo(lineX,0);c.lineTo(lineX,h);c.stroke();
- c.fillStyle='#e8d7aa';c.fillText('判定线',lineX-20,12);
+ const w=practiceCanvas.clientWidth,h=250;if(!w)return;const c=practiceCtx;c.clearRect(0,0,w,h);
+ const top=12,lineY=190,now=practiceClock,scale=(lineY-top)/2.2,laneW=w/8;
+ const grad=c.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#21172f');grad.addColorStop(.72,'#49304f');grad.addColorStop(1,'#24172f');c.fillStyle=grad;c.fillRect(0,0,w,h);
+ for(let i=0;i<8;i++){const x=i*laneW;c.fillStyle=i%2?'#ffffff08':'#f8cce018';c.fillRect(x,0,laneW-1,h);c.strokeStyle='#f8cce01c';c.lineWidth=1;c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
+ c.fillStyle='#f7d8e6';c.font='11px sans-serif';c.textAlign='center';c.fillText('白狐神社 · 固定判定线',w/2,12);
+ c.shadowColor='#ffb6d5';c.shadowBlur=14;c.strokeStyle='#ffc6dd';c.lineWidth=3;c.beginPath();c.moveTo(0,lineY);c.lineTo(w,lineY);c.stroke();c.shadowBlur=0;
+ c.fillStyle='#ffeaf2';c.font='10px sans-serif';c.textAlign='left';c.fillText('判定线',7,lineY-9);
  for(let i=0;i<midiNotes.length;i++){
   const n=midiNotes[i];if(practiceJudged.has(i))continue;
-  const lane=nearestPad(n.midi),y=lane*laneH+laneH*.22,hh=laneH*.56,isHold=n.duration>=.35;
-  const startX=lineX+(n.time-now)*scale;
-  if(!isHold){
-   if(startX> w+30 || startX<lineX-14)continue;
-   c.fillStyle='#f2eee3';c.globalAlpha=.95;c.beginPath();
-   if(c.roundRect)c.roundRect(startX-6,y,12,hh,6);else c.rect(startX-6,y,12,hh);
-   c.fill();c.globalAlpha=1;continue;
+  const lane=nearestPad(n.midi),cx=lane*laneW+laneW/2;
+  const hitY=lineY-(n.time-now)*scale;
+  if(hitY<-35||hitY>h+35)continue;
+  const isHold=n.duration>=.35,hh= Math.max(15,laneW*.48);
+  if(isHold){
+   const tailY=lineY-(n.time+n.duration-now)*scale;
+   const y=Math.min(hitY,tailY),height=Math.max(8,Math.abs(hitY-tailY));
+   c.fillStyle='#f3a8ca';c.globalAlpha=.72;c.beginPath();if(c.roundRect)c.roundRect(cx-laneW*.19,y,laneW*.38,height,8);else c.rect(cx-laneW*.19,y,laneW*.38,height);c.fill();c.globalAlpha=1;
+   c.shadowColor='#ffd5e6';c.shadowBlur=9;c.fillStyle='#ffe7f1';c.beginPath();if(c.roundRect)c.roundRect(cx-laneW*.34,hitY-hh/2,laneW*.68,hh,8);else c.rect(cx-laneW*.34,hitY-hh/2,laneW*.68,hh);c.fill();c.shadowBlur=0;
+  }else{
+   c.shadowColor='#f7a9cf';c.shadowBlur=12;c.fillStyle='#ffe5f0';c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28),0,Math.PI*2);c.fill();c.shadowBlur=0;
+   c.strokeStyle='#fff7fb';c.lineWidth=1.5;c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28)+3,0,Math.PI*2);c.stroke();
   }
-  // Draw only the unconsumed part of a hold note. Once its head reaches
-  // the judgement line, the left edge stays at the line and the passed
-  // section disappears while the remaining tail continues to shrink.
-  const endX=lineX+(n.time+n.duration-now)*scale;
-  if(endX<lineX-4 || startX>w+30)continue;
-  const held=[...practiceHeld.values()].some(x=>x.index===i);
-  const drawX=Math.max(lineX,startX);
-  const drawW=Math.max(0,endX-drawX);
-  if(drawW<=1)continue;
-  c.fillStyle=held?'#f4a8c5':'#d7c08b';c.globalAlpha=.96;c.beginPath();
-  if(c.roundRect)c.roundRect(drawX,y,drawW,hh,5);else c.rect(drawX,y,drawW,hh);
-  c.fill();c.globalAlpha=1;
-  if(held){c.strokeStyle='#ffe6ef';c.lineWidth=1.5;c.beginPath();c.moveTo(lineX,y-2);c.lineTo(lineX,y+hh+2);c.stroke()}
  }
- c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(waitMode?'等待模式':'练习模式',w-76,14);
+ c.textAlign='center';c.font='10px sans-serif';c.fillStyle='#f6d5e4';for(let i=0;i<8;i++)c.fillText(i===7?'i':String(i+1),i*laneW+laneW/2,h-9);
+ c.textAlign='right';c.fillStyle='#ffe5ef';c.fillText(waitMode?'等待模式':'练习模式',w-8,16);
 }
 function practiceTick(){
  if(!practiceMode)return;
@@ -495,11 +492,13 @@ function practiceTick(){
 function startPractice(){
  if(!midiNotes.length)return;
  stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
- practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
+ practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';
+ const mirror=document.getElementById('practicePadMirror');if(!mirror.dataset.ready){const clone=document.getElementById('pads').cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('.pad').forEach(b=>{const idx=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();practicePress(idx);});b.addEventListener('pointerup',()=>practiceRelease(idx));b.addEventListener('pointercancel',()=>practiceRelease(idx));});mirror.appendChild(clone);mirror.dataset.ready='1';}mirror.classList.add('active');
+ const modeStrip=document.getElementById('practiceModeStrip');modeStrip.classList.add('active');modeStrip.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.onclick=()=>{mode=b.dataset.mode;modeStrip.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x.dataset.mode===mode));updatePadLabels();mirror.querySelectorAll('.pad').forEach((x,i)=>{x.querySelector('small').textContent=noteName(i)});};});practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=setTimeout(practiceTick,50);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
- practiceMode=false;practicePaused=false;clearTimeout(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
+ practiceMode=false;practicePaused=false;clearTimeout(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practicePadMirror').classList.remove('active');document.getElementById('practiceModeStrip').classList.remove('active');document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
 function startPracticeHold(padIndex){
