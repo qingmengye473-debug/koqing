@@ -329,10 +329,10 @@ function startPractice(){
  if(!midiNotes.length)return;
  stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
- resizePracticeCanvas();renderPracticeStats();practiceRAF=requestAnimationFrame(practiceTick);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
+ resizePracticeCanvas();renderPracticeStats();practiceRAF=setTimeout(practiceTick,50);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
- practiceMode=false;practicePaused=false;cancelAnimationFrame(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
+ practiceMode=false;practicePaused=false;clearTimeout(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
 function startPracticeHold(padIndex){
