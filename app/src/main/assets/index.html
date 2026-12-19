@@ -468,7 +468,7 @@ document.getElementById('onlineMidiSearch').addEventListener('click',()=>{
  const q=document.getElementById('onlineMidiQuery').value.trim();if(!q){document.getElementById('onlineMidiStatus').textContent='先输入歌曲名或歌手哦。';return}
  const url='https://midicollection.com/?s='+encodeURIComponent(q);
  document.getElementById('onlineMidiStatus').textContent='已准备搜索「'+q+'」。将打开 MIDI Collection 搜索页；请在曲目页确认版本和授权后下载。';
- window.open(url,'_blank');
+ if(window.AndroidBridge&&AndroidBridge.openUrl)AndroidBridge.openUrl(url);else window.location.href=url;
 });
 
 </script>
