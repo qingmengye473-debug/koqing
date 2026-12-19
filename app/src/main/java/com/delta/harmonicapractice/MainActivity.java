@@ -103,7 +103,10 @@ public class MainActivity extends Activity {
             i.putExtra(GameOverlayService.EXTRA_PAUSED, paused);
             try { startService(i); } catch (Exception ignored) {}
         }
-        @JavascriptInterface public void openUrl(String url) {\n            try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)); startActivity(i); } catch (Exception ignored) {}\n        }\n        @JavascriptInterface public void stopOverlay() {
+        @JavascriptInterface public void openUrl(String url) {
+            try { Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)); startActivity(i); } catch (Exception ignored) {}
+        }
+        @JavascriptInterface public void stopOverlay() {
             stopService(new Intent(MainActivity.this, GameOverlayService.class));
         }
     }
