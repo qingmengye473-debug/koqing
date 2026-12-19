@@ -313,14 +313,15 @@ function practiceTick(){
  let elapsed=practicePaused?practiceClock:(performance.now()-practiceStart)/1000+practiceOffset;
  // Long notes already being held must be allowed to run to their release point.
  for(const [pad,held] of practiceHeld){if(elapsed>held.note.time+held.note.duration+.20){practiceHeld.delete(pad);practiceJudged.add(held.index);practiceScore('miss')}}
- if(waitMode){
+ if(waitMode&&!practicePaused){
   const next=midiNotes.findIndex((n,i)=>!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i));
   if(next>=0){const target=midiNotes[next].time;if(elapsed>=target-.12){elapsed=target;practiceOffset=target;practiceStart=performance.now();}}
  }else if(!waitMode&&!practicePaused){
   midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&![...practiceHeld.values()].some(x=>x.index===i)&&elapsed>n.time+.23){practiceJudged.add(i);practiceScore('miss')}});
  }
  practiceClock=Math.min(midiDuration,elapsed);
- renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));\n updateGameOverlay();
+ renderPracticeStats();drawPractice();practiceProgress.value=String(Math.round(practiceClock/Math.max(.01,midiDuration)*1000));
+ updateGameOverlay();
  if(practiceClock>=midiDuration&&practiceJudged.size>=midiNotes.length){endPractice(true);return}
  practiceRAF=requestAnimationFrame(practiceTick);
 }
@@ -360,7 +361,8 @@ function practiceRelease(padIndex){
 }
 practiceBtn.addEventListener('click',startPractice);
 waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggle('active',waitMode);waitBtn.textContent='等待模式：'+(waitMode?'开启':'关闭');if(practiceMode){practiceOffset=practiceClock;practiceStart=performance.now()}});
-practiceStopBtn.addEventListener('click',()=>endPractice(false));\n
+practiceStopBtn.addEventListener('click',()=>endPractice(false));
+
 const overlayBtn=document.getElementById('overlayBtn');
 function updateGameOverlay(){
  if(!window.AndroidBridge||!practiceMode)return;
