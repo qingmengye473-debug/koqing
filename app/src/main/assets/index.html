@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#171914">
+<meta name="theme-color" content="#21172f">
 <title>狐巫女口琴练习台</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -60,11 +60,13 @@ body{background:radial-gradient(ellipse at 50% 35%,#65405e 0%,#30213d 48%,#17122
 #practiceCanvas{background:#171222e8;border-color:#f3b4cc66}.practice-stats,.midi-status{color:#f7dce5}#practiceProgress{accent-color:#ef9fbd}
 .practice-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto;width:100%;max-width:620px}
 
+
+.top{height:60px;position:relative;z-index:1}.brand-wrap{display:flex;align-items:center;gap:9px;min-width:0}.brand-icon{width:34px;height:34px;object-fit:cover;border-radius:50%;border:1px solid #ffd4e5;box-shadow:0 0 0 3px #f4a8c522,0 0 18px #f08fb866}.brand{font-size:13px;white-space:nowrap}.app:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.38;background:radial-gradient(circle at 8% 18%,#ffdce8 0 1px,transparent 2px),radial-gradient(circle at 91% 24%,#ffdce8 0 1.5px,transparent 2.5px),radial-gradient(circle at 18% 76%,#ffdce8 0 1px,transparent 2px),radial-gradient(circle at 84% 82%,#ffdce8 0 1.5px,transparent 2.5px);background-size:140px 160px,190px 180px,170px 190px,210px 200px}.panel{position:relative;overflow:hidden}.panel:before{content:"";position:absolute;inset:7px;border:1px solid #f4b7ce25;border-radius:17px;pointer-events:none}.mode,.midi-btn,.practice-btn,.auto{transition:transform .12s ease,filter .12s ease}.mode:active,.midi-btn:active,.practice-btn:active,.auto:active{transform:translateY(1px) scale(.98);filter:brightness(1.12)}.readout{text-shadow:0 0 12px #f2a4c455}
 </style>
 </head>
 <body>
 <div class="app">
- <div class="top"><span class="brand">口琴练习台</span><span class="status">触摸按键 · 即时发声</span></div>
+ <div class="top"><span class="brand-wrap"><img class="brand-icon" src="kitsune-icon.webp" alt=""><span class="brand">白狐神社 · 口琴练习台</span></span><span class="status">触摸按键 · 即时发声</span></div>
  <button class="auto" id="autoBtn">♫ 自动演示</button>
  <main class="stage">
   <div class="toolbar" id="modes">
