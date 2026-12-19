@@ -1,6 +1,6 @@
 package com.delta.harmonicapractice;
 
-import android.app.Activity;
+import android.app.Activity;\nimport android.content.BroadcastReceiver;\nimport android.content.Context;\nimport android.content.IntentFilter;\nimport android.provider.Settings;\nimport android.os.Build;\nimport android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -12,7 +12,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity {\n    public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;\n    private BroadcastReceiver overlayReceiver;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient());\n        webView.addJavascriptInterface(new OverlayBridge(), "AndroidBridge");
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
@@ -55,8 +55,45 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        setContentView(webView);
+        setContentView(webView);\n        overlayReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                String command = intent.getStringExtra("command");
+                if (webView != null && command != null) {
+                    webView.evaluateJavascript("window.overlayCommand && window.overlayCommand('" + command + "')", null);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION_OVERLAY_CONTROL);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(overlayReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(overlayReceiver, filter);
+
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    public class OverlayBridge {
+        @JavascriptInterface public void startOverlay() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(MainActivity.this)) {
+                    Intent permission = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName()));
+                    startActivity(permission);
+                    return;
+                }
+                startService(new Intent(MainActivity.this, GameOverlayService.class));
+            });
+        }
+        @JavascriptInterface public void updateOverlay(String current, String next, int progress, boolean paused) {
+            Intent i = new Intent(MainActivity.this, GameOverlayService.class);
+            i.setAction(GameOverlayService.ACTION_UPDATE);
+            i.putExtra(GameOverlayService.EXTRA_CURRENT, current);
+            i.putExtra(GameOverlayService.EXTRA_NEXT, next);
+            i.putExtra(GameOverlayService.EXTRA_PROGRESS, progress);
+            i.putExtra(GameOverlayService.EXTRA_PAUSED, paused);
+            try { startService(i); } catch (Exception ignored) {}
+        }
+        @JavascriptInterface public void stopOverlay() {
+            stopService(new Intent(MainActivity.this, GameOverlayService.class));
+        }
     }
 
     private void hideSystemUi() {
