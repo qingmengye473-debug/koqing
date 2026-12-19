@@ -238,6 +238,12 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
     <button class="midi-btn" id="refreshLibraryBtn">刷新目录</button>
    </div>
    <div id="songLibrary" class="song-library"><div class="library-empty">导入 MIDI 后，可以保存到这里，之后随时练习。</div></div>
+   <div class="online-midi material-pack-panel">
+    <strong>🎨 材质包管理</strong>
+    <div class="library-actions"><button class="midi-btn primary" id="importMaterialPackBtn">导入 ZIP 材质包</button><button class="midi-btn" id="resetMaterialPackBtn">恢复默认</button></div>
+    <div class="midi-status" id="materialPackStatus">支持读取 info.yml 与 PNG 素材；只使用视觉素材，不播放材质包音效。</div>
+    <div id="materialPackInfo" class="song-library"><div class="library-empty">当前使用默认主题。导入 ZIP 后可在这里查看识别结果。</div></div>
+   </div>
    <div class="online-midi">
     <strong>在线寻找 MIDI</strong>
     <div class="source-switch" id="onlineMidiSources" role="group" aria-label="选择曲谱来源"><button type="button" class="source-choice active" data-source="midisss">MIDIssS</button><button type="button" class="source-choice" data-source="midishow">MidiShow · 中文曲库</button></div><div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
@@ -462,11 +468,10 @@ function drawPractice(){
   if(isHold){
    const tailY=lineY-(n.time+n.duration-now)*scale;
    const y=Math.min(hitY,tailY),height=Math.max(8,Math.abs(hitY-tailY));
-   c.fillStyle='#f3a8ca';c.globalAlpha=.72;c.beginPath();if(c.roundRect)c.roundRect(cx-laneW*.19,y,laneW*.38,height,8);else c.rect(cx-laneW*.19,y,laneW*.38,height);c.fill();c.globalAlpha=1;
+   const holdImg=materialImages['hold.png']||materialImages['hold_mh.png'];if(holdImg){c.globalAlpha=.9;c.drawImage(holdImg,cx-laneW*.28,y,laneW*.56,height);c.globalAlpha=1}else{c.fillStyle='#f3a8ca';c.globalAlpha=.72;c.beginPath();if(c.roundRect)c.roundRect(cx-laneW*.19,y,laneW*.38,height,8);else c.rect(cx-laneW*.19,y,laneW*.38,height);c.fill();c.globalAlpha=1;}
    c.shadowColor='#ffd5e6';c.shadowBlur=9;c.fillStyle='#ffe7f1';c.beginPath();if(c.roundRect)c.roundRect(cx-laneW*.34,hitY-hh/2,laneW*.68,hh,8);else c.rect(cx-laneW*.34,hitY-hh/2,laneW*.68,hh);c.fill();c.shadowBlur=0;
   }else{
-   c.shadowColor='#f7a9cf';c.shadowBlur=12;c.fillStyle='#ffe5f0';c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28),0,Math.PI*2);c.fill();c.shadowBlur=0;
-   c.strokeStyle='#fff7fb';c.lineWidth=1.5;c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28)+3,0,Math.PI*2);c.stroke();
+   const clickImg=materialImages['click.png']||materialImages['click_mh.png'];if(clickImg){c.shadowColor='#f7a9cf';c.shadowBlur=8;c.drawImage(clickImg,cx-laneW*.34,hitY-laneW*.25,laneW*.68,laneW*.5);c.shadowBlur=0}else{c.shadowColor='#f7a9cf';c.shadowBlur=12;c.fillStyle='#ffe5f0';c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28),0,Math.PI*2);c.fill();c.shadowBlur=0;c.strokeStyle='#fff7fb';c.lineWidth=1.5;c.beginPath();c.arc(cx,hitY,Math.min(14,laneW*.28)+3,0,Math.PI*2);c.stroke();}
   }
  }
  c.textAlign='center';c.font='10px sans-serif';c.fillStyle='#f6d5e4';for(let i=0;i<8;i++)c.fillText(i===7?'i':String(i+1),i*laneW+laneW/2,h-9);
@@ -805,4 +810,42 @@ body.practice-playing #practiceCanvas,body.practice-playing #practiceSwitchLane{
  showHome=function(){if(practiceMode)endPractice(false);setPlayLock(false);oldShowHome()};
  document.addEventListener('touchmove',e=>{if(document.body.classList.contains('practice-playing')&&!e.target.closest('#practiceTools'))e.preventDefault()},{passive:false});
 })();
+
+// Custom visual material packs. ZIP parsing is performed natively; only PNG/YAML files are returned.
+const MATERIAL_DB='kitsune_material_packs';
+function openMaterialDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(MATERIAL_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('packs'))db.createObjectStore('packs',{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function materialDB(action,value){const db=await openMaterialDB();return new Promise((resolve,reject)=>{const tx=db.transaction('packs',action==='get'?'readonly':'readwrite'),st=tx.objectStore('packs');const req=action==='get'?st.get('active'):action==='delete'?st.delete('active'):st.put({...value,id:'active'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close()})}
+let activeMaterialPack=null,materialImages={};
+function materialDataUrl(name){const raw=activeMaterialPack&&activeMaterialPack.files&&activeMaterialPack.files[name];return raw?'data:image/png;base64,'+raw:null}
+function loadMaterialImages(){materialImages={};if(!activeMaterialPack||!activeMaterialPack.files)return;['click.png','hold.png','flick.png','drag.png','hit_fx.png'].forEach(name=>{const src=materialDataUrl(name);if(!src)return;const img=new Image();img.onload=()=>{materialImages[name]=img;if(practiceMode)drawPractice()};img.src=src})}
+function parseMaterialInfo(yml){const get=(key)=>{const m=String(yml||'').match(new RegExp('^\\s*'+key+'\\s*:\\s*(.+),'mi'));return m?m[1].trim().replace(/^["']|["']$/g,''):''};return {name:get('name')||'未命名材质包',author:get('author')||'未知作者',description:get('description')||'无描述',colorPerfect:get('colorPerfect')||'',colorGood:get('colorGood')||''}}
+function renderMaterialPack(){
+ const box=document.getElementById('materialPackInfo'),status=document.getElementById('materialPackStatus');if(!box)return;
+ if(!activeMaterialPack){box.innerHTML='<div class="library-empty">当前使用默认主题。尚未启用自定义材质包。</div>';status.textContent='支持 ZIP 导入；只读取 PNG 和 info.yml，不会播放 OGG。';return}
+ const p=activeMaterialPack.info,files=Object.keys(activeMaterialPack.files||{}),required=['click.png','hold.png','flick.png','drag.png','hit_fx.png'],missing=required.filter(x=>!files.includes(x));
+ box.innerHTML='';const row=document.createElement('div');row.className='song-row';const info=document.createElement('div');info.className='song-info';
+ const name=document.createElement('div');name.className='song-name';name.textContent=p.name+' · '+p.author;
+ const meta=document.createElement('div');meta.className='song-meta';meta.textContent=(p.description||'')+' | 已识别 '+files.length+' 个 PNG'+(missing.length?' | 缺少：'+missing.join('、'):' | 素材齐全');
+ info.append(name,meta);row.append(info);box.append(row);
+ const preview=document.createElement('div');preview.className='song-row';preview.style.gap='8px';preview.style.flexWrap='wrap';
+ ['click.png','hold.png','flick.png','hit_fx.png'].forEach(file=>{if(!activeMaterialPack.files[file])return;const im=document.createElement('img');im.src=materialDataUrl(file);im.alt=file;im.style.cssText='width:54px;height:54px;object-fit:contain;background:#ffffff12;border-radius:8px;padding:4px';preview.append(im)});
+ box.append(preview);status.textContent='已启用：'+p.name+'。练习模式将优先使用该包的音符图片；OGG 音效已忽略。';
+}
+async function restoreMaterialPack(){await materialDB('delete');activeMaterialPack=null;loadMaterialImages();renderMaterialPack();if(practiceMode)drawPractice()}
+document.getElementById('importMaterialPackBtn').addEventListener('click',()=>{if(window.AndroidBridge&&AndroidBridge.chooseMaterialPack){AndroidBridge.chooseMaterialPack()}else document.getElementById('materialPackStatus').textContent='当前运行环境不支持 ZIP 材质包导入，请使用 Android APK。'});
+document.getElementById('resetMaterialPackBtn').addEventListener('click',async()=>{try{await restoreMaterialPack()}catch(e){document.getElementById('materialPackStatus').textContent='恢复失败：'+e.message}});
+window.onMaterialPackResult=async function(json,error){
+ const status=document.getElementById('materialPackStatus');
+ if(error){status.textContent='导入失败：'+error;return}
+ try{
+  const data=JSON.parse(json);if(!data.files||!Object.keys(data.files).some(x=>x.endsWith('.png')))throw new Error('压缩包里没有可用 PNG 图片');
+  const files={};Object.keys(data.files).forEach(path=>{const base=path.split('/').pop().toLowerCase();if(['click.png','click_mh.png','hold.png','hold_mh.png','flick.png','flick_mh.png','drag.png','drag_mh.png','hit_fx.png'].includes(base))files[base]=data.files[path]});
+  const info=parseMaterialInfo(data.info||'');
+  if(!Object.keys(files).length)throw new Error('未找到支持的素材文件（click/hold/flick/drag/hit_fx PNG）');
+  activeMaterialPack={info,files,importedAt:Date.now()};
+  await materialDB('put',activeMaterialPack);loadMaterialImages();renderMaterialPack();
+ }catch(e){status.textContent='识别失败：'+e.message}
+};
+(async()=>{try{activeMaterialPack=await materialDB('get')||null;loadMaterialImages();renderMaterialPack()}catch(e){}})();
+
 </script></body></html>
