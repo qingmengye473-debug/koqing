@@ -282,8 +282,29 @@ function drawPractice(){
  for(let i=0;i<8;i++){const y=i*laneH;c.fillStyle=i%2?'#ffffff08':'#ffffff12';c.fillRect(0,y,w,laneH-1);c.fillStyle='#e7d8b7';c.font='11px sans-serif';c.fillText(String(i+1),8,y+laneH*.65)}
  c.strokeStyle='#e8d7aa';c.lineWidth=2;c.beginPath();c.moveTo(lineX,0);c.lineTo(lineX,h);c.stroke();
  c.fillStyle='#e8d7aa';c.fillText('判定线',lineX-20,12);
- for(let i=0;i<midiNotes.length;i++){const n=midiNotes[i];if(practiceJudged.has(i))continue;const x=lineX+(n.time-now)*scale;if(x>w+30||x<lineX-70)continue;const lane=nearestPad(n.midi),y=lane*laneH+laneH*.22,hh=laneH*.56,isHold=n.duration>=.35,ww=isHold?Math.max(9,n.duration*scale):12;
- c.fillStyle=isHold?'#d7c08b':'#f2eee3';c.globalAlpha=.9;c.beginPath();if(c.roundRect)c.roundRect(x,y,ww,hh,5);else c.rect(x,y,ww,hh);c.fill();c.globalAlpha=1;
+ for(let i=0;i<midiNotes.length;i++){
+  const n=midiNotes[i];if(practiceJudged.has(i))continue;
+  const lane=nearestPad(n.midi),y=lane*laneH+laneH*.22,hh=laneH*.56,isHold=n.duration>=.35;
+  const startX=lineX+(n.time-now)*scale;
+  if(!isHold){
+   if(startX> w+30 || startX<lineX-14)continue;
+   c.fillStyle='#f2eee3';c.globalAlpha=.95;c.beginPath();
+   if(c.roundRect)c.roundRect(startX-6,y,12,hh,6);else c.rect(startX-6,y,12,hh);
+   c.fill();c.globalAlpha=1;continue;
+  }
+  // Draw only the unconsumed part of a hold note. Once its head reaches
+  // the judgement line, the left edge stays at the line and the passed
+  // section disappears while the remaining tail continues to shrink.
+  const endX=lineX+(n.time+n.duration-now)*scale;
+  if(endX<lineX-4 || startX>w+30)continue;
+  const held=[...practiceHeld.values()].some(x=>x.index===i);
+  const drawX=Math.max(lineX,startX);
+  const drawW=Math.max(0,endX-drawX);
+  if(drawW<=1)continue;
+  c.fillStyle=held?'#f4a8c5':'#d7c08b';c.globalAlpha=.96;c.beginPath();
+  if(c.roundRect)c.roundRect(drawX,y,drawW,hh,5);else c.rect(drawX,y,drawW,hh);
+  c.fill();c.globalAlpha=1;
+  if(held){c.strokeStyle='#ffe6ef';c.lineWidth=1.5;c.beginPath();c.moveTo(lineX,y-2);c.lineTo(lineX,y+hh+2);c.stroke()}
  }
  c.fillStyle='#fff';c.font='11px sans-serif';c.fillText(waitMode?'等待模式':'练习模式',w-76,14);
 }
