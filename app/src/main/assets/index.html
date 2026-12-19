@@ -175,7 +175,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <div id="songLibrary" class="song-library"><div class="library-empty">导入 MIDI 后，可以保存到这里，之后随时练习。</div></div>
    <div class="online-midi">
     <strong>在线寻找 MIDI</strong>
-    <div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
+    <div class="online-search"><input id="onlineMidiQuery" type="search" placeholder="输入歌曲名或歌手"><select id="onlineMidiSource" aria-label="曲库来源" style="border:1px solid #f2b4ca66;border-radius:8px;background:#21172f;color:#fff;padding:10px;font-size:12px"><option value="midisss">MIDIssS</option><option value="midishow">MidiShow（中文曲库）</option></select><button class="midi-btn primary" id="onlineMidiSearch">搜索 MIDI</button></div>
     <div class="midi-status" id="onlineMidiStatus">可搜索公开 MIDI 曲库；下载后可导入并保存到本地曲库。</div>
     <div id="onlineMidiResults" class="song-library"></div>
    </div>
@@ -477,7 +477,7 @@ function renderOnlineMidiResults(items){
   const name=document.createElement('div');name.className='song-name';name.textContent=item.name||('MIDI #'+item.id);
   const meta=document.createElement('div');meta.className='song-meta';meta.textContent=(item.notes||'公开曲库 · 用户上传')+(item.average_rating?' · 评分 '+item.average_rating:'');
   info.append(name,meta);
-  const btn=document.createElement('button');btn.textContent='下载并导入';btn.onclick=()=>downloadOnlineMidi(item.id,item.name||('MIDI_'+item.id+'.mid'),btn);
+  const btn=document.createElement('button');btn.textContent='下载并导入';btn.onclick=()=>{if(item.url){downloadOnlineMidi(item.url,item.name||'MidiShow曲目.mid',btn)}else{downloadOnlineMidi(item.id,item.name||('MIDI_'+item.id+'.mid'),btn)}};
   row.append(info,btn);box.append(row);
  });
 }
@@ -485,7 +485,7 @@ function searchOnlineMidi(){
  const q=document.getElementById('onlineMidiQuery').value.trim();if(!q){onlineMidiStatus.textContent='先输入歌曲名或歌手哦。';return}
  if(!window.AndroidBridge||!AndroidBridge.searchMidi){onlineMidiStatus.textContent='当前版本暂不支持内置联网搜索，请更新 APK。';return}
  onlineMidiStatus.textContent='正在搜索「'+q+'」…';document.getElementById('onlineMidiResults').innerHTML='';
- AndroidBridge.searchMidi(q);
+ AndroidBridge.searchMidi(q,document.getElementById("onlineMidiSource").value);
 }
 function downloadOnlineMidi(id,name,button){
  if(!window.AndroidBridge||!AndroidBridge.downloadMidi){onlineMidiStatus.textContent='当前版本暂不支持内置下载，请更新 APK。';return}
