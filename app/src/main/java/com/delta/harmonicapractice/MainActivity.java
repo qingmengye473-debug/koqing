@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     public static final String ACTION_OVERLAY_CONTROL = GameOverlayService.ACTION_CONTROL;
     private BroadcastReceiver overlayReceiver;
     private boolean overlayPending = false;
+    private boolean overlayEnabled = false;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int MATERIAL_PACK_REQUEST = 1002;
     private WebView webView;
@@ -79,6 +80,7 @@ public class MainActivity extends Activity {
         overlayReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String command = intent.getStringExtra("command");
+                if (GameOverlayService.ACTION_CLOSED.equals(intent.getAction())) { overlayEnabled = false; if (webView != null) webView.evaluateJavascript("window.overlayWasClosed && window.overlayWasClosed()", null); return; }
                 if (webView != null && command != null) {
                     webView.evaluateJavascript("window.overlayCommand && window.overlayCommand('" + command + "')", null);
                 }
@@ -145,12 +147,16 @@ public class MainActivity extends Activity {
                     startActivity(permission);
                     return;
                 }
-                startService(new Intent(MainActivity.this, GameOverlayService.class));
+                overlayEnabled = true;
+                Intent start = new Intent(MainActivity.this, GameOverlayService.class); start.setAction(GameOverlayService.ACTION_START);
+                startService(start);
             });
         }
-        @JavascriptInterface public void updateOverlay(String current, String next, int progress, boolean paused) {
+        @JavascriptInterface public void updateOverlay(String chartData) {
+            if (!overlayEnabled) return;
             Intent i = new Intent(MainActivity.this, GameOverlayService.class);
             i.setAction(GameOverlayService.ACTION_UPDATE);
+            i.putExtra(GameOverlayService.EXTRA_DATA, chartData);
             i.putExtra(GameOverlayService.EXTRA_CURRENT, current);
             i.putExtra(GameOverlayService.EXTRA_NEXT, next);
             i.putExtra(GameOverlayService.EXTRA_PROGRESS, progress);
@@ -252,6 +258,7 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public void stopOverlay() {
+            overlayEnabled = false;
             stopService(new Intent(MainActivity.this, GameOverlayService.class));
         }
     }
@@ -322,7 +329,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (overlayPending && (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))) {
             overlayPending = false;
-            startService(new Intent(this, GameOverlayService.class));
+            overlayEnabled = true; Intent start = new Intent(this, GameOverlayService.class); start.setAction(GameOverlayService.ACTION_START); startService(start);
         }
     }
 
