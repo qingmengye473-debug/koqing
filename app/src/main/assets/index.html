@@ -912,4 +912,21 @@ html,body{height:100%;min-height:100%;overflow:hidden!important}
 #practiceDirectPads .practice-direct-pad.hit{background:linear-gradient(145deg,#ffe6ef,#e98cad);color:#57263b;transform:scale(.96)}
 @media(max-width:600px){#practiceDirectPads{gap:3px}#practiceDirectPads .practice-direct-pad{min-height:46px;border-radius:8px;font-size:17px}#practiceDirectPads .practice-direct-pad small{font-size:8px;top:3px;left:4px}}
 </style>
+
+<style id="practice-vertical-layout-hotfix">
+/* Keep every practice element in a full-width vertical stack inside the WebView. */
+#page-practice.active{display:block!important;width:100%;min-width:0;}
+#practiceTools{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:9px!important;width:100%!important;min-width:0;min-height:0;}
+#practiceTools>.practice-toolbar{display:flex!important;flex:0 0 auto;width:100%;}
+#practiceTools>.practice-lane-label{display:block!important;flex:0 0 auto;width:100%;min-height:18px;}
+#practiceCanvas{display:none;width:100%!important;max-width:100%;height:clamp(190px,30vh,250px)!important;min-height:190px;flex:0 0 auto;align-self:stretch;}
+#practiceCanvas[style*="display: block"]{display:block!important;visibility:visible!important;opacity:1!important;}
+#practiceSwitchLane{display:block!important;width:100%!important;height:76px!important;flex:0 0 76px;align-self:stretch;}
+#practiceDirectPads{display:none;width:100%!important;min-width:0;flex:0 0 auto;grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:4px!important;margin:8px 0!important;}
+#practiceDirectPads.active{display:grid!important;visibility:visible!important;opacity:1!important;}
+#practiceDirectPads .practice-direct-pad{display:flex!important;min-width:0!important;min-height:52px!important;visibility:visible!important;opacity:1!important;}
+#practiceProgress{display:none;width:100%;flex:0 0 auto;}
+#practiceStats,#practiceHint{width:100%;flex:0 0 auto;}
+@media(max-width:600px){#practiceDirectPads .practice-direct-pad{min-height:48px!important;font-size:clamp(14px,4vw,18px)!important}}
+</style>
 </body></html>
