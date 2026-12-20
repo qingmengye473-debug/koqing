@@ -871,4 +871,35 @@ window.onMaterialPackResult=async function(json,error){
 };
 (async()=>{try{activeMaterialPack=await materialDB('get')||null;loadMaterialImages();renderMaterialPack()}catch(e){}})();
 
-</script></body></html>
+</script>
+<style id="mobile-layout-regression-fix">
+/* Keep the page content itself scrollable inside the fixed WebView viewport. */
+html,body{height:100%;min-height:100%;overflow:hidden!important}
+.app{height:100dvh;min-height:0;overflow:hidden!important}
+.stage{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;
+  justify-content:flex-start;align-items:stretch;padding-bottom:28px}
+.app-page{width:100%;flex:0 0 auto;min-height:min-content;overflow:visible}
+.app-page.active{display:block!important}
+#page-play.active{padding:4px 0 24px}
+#page-play .panel,#page-play #pads{display:block}
+#page-play #pads{display:grid!important;visibility:visible!important;opacity:1!important;
+  grid-template-columns:repeat(8,minmax(0,1fr))}
+#page-play #pads .pad{display:flex!important;visibility:visible!important;opacity:1!important;min-width:0}
+.practice-pad-mirror.active{display:block!important;visibility:visible!important;opacity:1!important}
+.practice-pad-mirror.active .pads{display:grid!important;visibility:visible!important;opacity:1!important;
+  grid-template-columns:repeat(8,minmax(0,1fr))}
+.practice-pad-mirror.active .pad{display:flex!important;visibility:visible!important;opacity:1!important;min-width:0}
+#page-library .library-panel{margin-bottom:28px}
+#page-library .material-pack-panel{max-height:none;overflow:visible}
+#page-library #materialPackInfo{max-height:150px;overflow-y:auto;overscroll-behavior:contain}
+#page-library #onlineMidiResults{max-height:240px;overflow-y:auto;overscroll-behavior:contain}
+@media(orientation:portrait){
+ .app{min-height:0;overflow:hidden!important}
+ .stage{justify-content:flex-start;gap:12px;padding:8px 0 30px}
+ #page-play .pads,#page-play #pads,.practice-pad-mirror.active .pads{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:3px}
+ #page-play .pad,.practice-pad-mirror.active .pad{aspect-ratio:1.05;max-height:84px;border-radius:10px;font-size:clamp(15px,4vw,23px)}
+ #page-play .pad small,.practice-pad-mirror.active .pad small{font-size:9px;bottom:4px}
+}
+</style>
+</body></html>
