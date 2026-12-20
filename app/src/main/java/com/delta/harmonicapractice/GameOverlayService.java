@@ -71,7 +71,7 @@ public class GameOverlayService extends Service {
         pause.setOnClickListener(v->sendControl("pause"));
         fold.setOnClickListener(v->setCollapsed(true));
         close.setOnClickListener(v->{sendBroadcast(new Intent(ACTION_CLOSED).setPackage(getPackageName()));stopSelf();});
-        bubble.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){startX=controlParams.x;startY=controlParams.y;touchX=e.getRawX();touchY=e.getRawY();return true;}if(e.getAction()==MotionEvent.ACTION_MOVE){controlParams.x=startX-(int)(e.getRawX()-touchX);controlParams.y=startY+(int)(e.getRawY()-touchY);try{wm.updateViewLayout(bubble,controlParams);}catch(Exception ignored){}return true;}return false;});
+        bubble.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){startX=controlParams.x;startY=controlParams.y;touchX=e.getRawX();touchY=e.getRawY();return true;}if(e.getAction()==MotionEvent.ACTION_MOVE){controlParams.x=startX-(int)(e.getRawX()-touchX);controlParams.y=startY+(int)(e.getRawY()-touchY);try{wm.updateViewLayout(bubble,controlParams);}catch(Exception ignored){}return true;}if(e.getAction()==MotionEvent.ACTION_UP){float moved=Math.abs(e.getRawX()-touchX)+Math.abs(e.getRawY()-touchY);if(moved<dp(12))setCollapsed(false);return true;}return true;});
         bubble.setOnClickListener(v->setCollapsed(false));
     }
     private boolean drag(MotionEvent e){
