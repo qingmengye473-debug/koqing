@@ -225,6 +225,7 @@ html,body{overflow:auto!important;min-height:100%;height:100%;overscroll-behavio
    <button class="practice-btn" id="practiceStopBtn">结束</button><button class="practice-btn" id="overlayBtn">游戏内辅助</button></div>
    <div class="practice-lane-label">音符轨道 · 点击下方八键</div><canvas id="practiceCanvas" width="640" height="250"></canvas><div class="practice-lane-label">换调提示轨道 · 升调 / 降调 / 恢复原调（独立判定）</div><canvas id="practiceSwitchLane" width="640" height="76"></canvas>
    <div class="practice-mode-strip" id="practiceModeStrip"><button data-mode="chromatic">半音阶</button><button data-mode="up">升调 +2</button><button data-mode="natural">原调 0</button><button data-mode="down">降调 −2</button></div>
+   <div class="practice-direct-pads" id="practiceDirectPads" aria-label="练习八键口琴按键"><button type="button" class="practice-direct-pad" data-practice-n="0"><small>1</small>1</button><button type="button" class="practice-direct-pad" data-practice-n="1"><small>2</small>2</button><button type="button" class="practice-direct-pad" data-practice-n="2"><small>3</small>3</button><button type="button" class="practice-direct-pad" data-practice-n="3"><small>4</small>4</button><button type="button" class="practice-direct-pad" data-practice-n="4"><small>5</small>5</button><button type="button" class="practice-direct-pad" data-practice-n="5"><small>6</small>6</button><button type="button" class="practice-direct-pad" data-practice-n="6"><small>7</small>7</button><button type="button" class="practice-direct-pad" data-practice-n="7"><small>i</small>i</button></div>
    <div class="practice-pad-mirror" id="practicePadMirror"></div>
    <input id="practiceProgress" type="range" min="0" max="1000" value="0">
    <div class="practice-stats" id="practiceStats"></div><div class="practice-stats" id="practiceHint">音符向下落向固定判定线；点击下方对应的八键，长条音符需要按住。按键顺序与三角洲口琴完全一致。</div>
@@ -507,12 +508,12 @@ function launchPractice(){
  if(!midiNotes.length)return;
  stopMidi();clearTimeout(practiceRAF);practiceMode=true;practicePaused=false;practiceOffset=0;practiceClock=0;practiceStart=performance.now();practiceJudged.clear();practiceHeld.clear();practiceCounts={perfect:0,good:0,miss:0};practiceCombo=0;practiceMaxCombo=0;
  practiceCanvas.style.display='block';practiceProgress.style.display='block';practiceStats.style.display='block';document.getElementById('practiceHint').style.display='block';
- const mirror=document.getElementById('practicePadMirror');if(!mirror.dataset.ready){const clone=document.getElementById('pads').cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('.pad').forEach(b=>{const idx=+b.dataset.n;b.addEventListener('pointerdown',e=>{e.preventDefault();practicePress(idx);});b.addEventListener('pointerup',()=>practiceRelease(idx));b.addEventListener('pointercancel',()=>practiceRelease(idx));});mirror.appendChild(clone);mirror.dataset.ready='1';}mirror.classList.add('active');
+ const directPads=document.getElementById('practiceDirectPads');directPads.classList.add('active');if(!directPads.dataset.bound){directPads.querySelectorAll('button').forEach(b=>{const idx=Number(b.dataset.practiceN);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('hit');practicePress(idx)});b.addEventListener('pointerup',()=>{b.classList.remove('hit');practiceRelease(idx)});b.addEventListener('pointercancel',()=>{b.classList.remove('hit');practiceRelease(idx)});});directPads.dataset.bound='1';}directPads.querySelectorAll('button').forEach((b,i)=>{const small=b.querySelector('small');if(small)small.textContent=i===7?'i':String(i+1);b.lastChild.textContent=i===7?'i':String(i+1)});
  const modeStrip=document.getElementById('practiceModeStrip');modeStrip.classList.add('active');modeStrip.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.onclick=()=>{mode=b.dataset.mode;modeStrip.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x.dataset.mode===mode));updatePadLabels();mirror.querySelectorAll('.pad').forEach((x,i)=>{x.querySelector('small').textContent=noteName(i)});if(typeof showMaterialSwitchCue==='function')showMaterialSwitchCue(mode);};});practiceBtn.classList.add('active');practiceBtn.textContent='练习中…';practiceStopBtn.textContent='结束练习';
  resizePracticeCanvas();renderPracticeStats();practiceRAF=setTimeout(practiceTick,50);midiStatus.textContent='跟随练习已开始：按判定线提示点击对应口琴按键';
 }
 function endPractice(done=false){
- practiceMode=false;practicePaused=false;clearTimeout(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practicePadMirror').classList.remove('active');document.getElementById('practiceModeStrip').classList.remove('active');document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
+ practiceMode=false;practicePaused=false;clearTimeout(practiceRAF);practiceRAF=0;practiceHeld.clear();practiceCanvas.style.display='none';practiceProgress.style.display='none';practiceStats.style.display='none';document.getElementById('practicePadMirror').classList.remove('active');document.getElementById('practiceDirectPads').classList.remove('active');document.getElementById('practiceModeStrip').classList.remove('active');document.getElementById('practiceHint').style.display='none';document.getElementById('practiceHint').style.display='none';practiceBtn.classList.remove('active');practiceBtn.textContent='▶ 开始练习';
  if(done)midiStatus.textContent='练习完成！最高连击 '+practiceMaxCombo+' · '+practiceCounts.perfect+' Perfect / '+practiceCounts.good+' Good / '+practiceCounts.miss+' Miss';
 }
 function startPracticeHold(padIndex){
@@ -901,5 +902,14 @@ html,body{height:100%;min-height:100%;overflow:hidden!important}
  #page-play .pad,.practice-pad-mirror.active .pad{aspect-ratio:1.05;max-height:84px;border-radius:10px;font-size:clamp(15px,4vw,23px)}
  #page-play .pad small,.practice-pad-mirror.active .pad small{font-size:9px;bottom:4px}
 }
+</style>
+
+<style id="practice-direct-eight-keys">
+#practiceDirectPads{display:none;width:100%;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:10px auto 6px;position:relative;z-index:5}
+#practiceDirectPads.active{display:grid!important;visibility:visible!important;opacity:1!important}
+#practiceDirectPads .practice-direct-pad{display:flex!important;visibility:visible!important;opacity:1!important;min-width:0;min-height:54px;aspect-ratio:1.35;position:relative;align-items:center;justify-content:center;border:1px solid #f7c4d866;border-radius:12px;background:radial-gradient(circle at 35% 25%,#62445c,#2c2039 70%);color:#fff0f5;font-size:clamp(16px,4vw,24px);font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#practiceDirectPads .practice-direct-pad small{position:absolute;top:4px;left:6px;font-size:9px;font-weight:400;color:#ffd1df}
+#practiceDirectPads .practice-direct-pad.hit{background:linear-gradient(145deg,#ffe6ef,#e98cad);color:#57263b;transform:scale(.96)}
+@media(max-width:600px){#practiceDirectPads{gap:3px}#practiceDirectPads .practice-direct-pad{min-height:46px;border-radius:8px;font-size:17px}#practiceDirectPads .practice-direct-pad small{font-size:8px;top:3px;left:4px}}
 </style>
 </body></html>
