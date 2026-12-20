@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
             }
         };
         IntentFilter filter = new IntentFilter(ACTION_OVERLAY_CONTROL);
+        filter.addAction(GameOverlayService.ACTION_CLOSED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(overlayReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(overlayReceiver, filter);
 
@@ -157,10 +158,6 @@ public class MainActivity extends Activity {
             Intent i = new Intent(MainActivity.this, GameOverlayService.class);
             i.setAction(GameOverlayService.ACTION_UPDATE);
             i.putExtra(GameOverlayService.EXTRA_DATA, chartData);
-            i.putExtra(GameOverlayService.EXTRA_CURRENT, current);
-            i.putExtra(GameOverlayService.EXTRA_NEXT, next);
-            i.putExtra(GameOverlayService.EXTRA_PROGRESS, progress);
-            i.putExtra(GameOverlayService.EXTRA_PAUSED, paused);
             try { startService(i); } catch (Exception ignored) {}
         }
         @JavascriptInterface public void openUrl(String url) {
