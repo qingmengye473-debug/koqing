@@ -544,20 +544,22 @@ waitBtn.addEventListener('click',()=>{waitMode=!waitMode;waitBtn.classList.toggl
 practiceStopBtn.addEventListener('click',()=>endPractice(false));
 
 const overlayBtn=document.getElementById('overlayBtn');
+let overlayActive=false,overlayAlign=true,overlaySwitchEvents=[];
 function updateGameOverlay(){
- if(!window.AndroidBridge||!practiceMode)return;
+ if(!window.AndroidBridge||!practiceMode||!overlayActive)return;
  const now=practiceClock;
- const pending=midiNotes.map((n,i)=>({n,i})).filter(x=>!practiceJudged.has(x.i));
- const current=pending.find(x=>x.n.time<=now+.15)||pending[0];
- const next=pending.filter(x=>!current||x.i!==current.i).slice(0,3).map(x=>noteName(nearestPad(x.n.midi))).join(' · ')||'曲目即将结束';
- const currentLabel=current?noteName(nearestPad(current.n.midi)):'已完成';
- if(performance.now()-lastOverlayUpdate>260){
+ if(performance.now()-lastOverlayUpdate>220){
   lastOverlayUpdate=performance.now();
-  try{AndroidBridge.updateOverlay(currentLabel,next,Math.round(now/Math.max(.01,midiDuration)*1000),practicePaused)}catch(e){}
+  const notes=midiNotes.filter(n=>n.time>=now-.25&&n.time<=now+3.2).slice(0,100).map(n=>({t:n.time,d:n.duration,l:nearestPad(n.midi)}));
+  const switches=overlaySwitchEvents.filter(s=>s.t>=now-.25&&s.t<=now+3.2);
+  const data=JSON.stringify({now,duration:midiDuration,align:overlayAlign,notes,switches});
+  try{AndroidBridge.updateOverlay(data)}catch(e){}
  }
 }
 window.overlayCommand=function(command){
- if(command==='pause'){
+ if(command==='alignStart'){
+  overlayAlign=false;practiceOffset=practiceClock;practiceStart=performance.now();updateGameOverlay();
+ }else if(command==='pause'){
   practicePaused=!practicePaused;
   if(!practicePaused){practiceOffset=practiceClock;practiceStart=performance.now()}
  }else if(command==='back'||command==='forward'){
@@ -569,10 +571,11 @@ window.overlayCommand=function(command){
  }
  updateGameOverlay();drawPractice();
 };
+window.overlayWasClosed=function(){overlayActive=false;overlayAlign=true;};
 overlayBtn.addEventListener('click',()=>{
  if(!midiNotes.length){midiStatus.textContent='请先导入 MIDI 曲目，再开启游戏内辅助';return}
  if(!practiceMode)startPractice();
- if(window.AndroidBridge){midiStatus.textContent='正在开启游戏悬浮辅助；首次使用请授予悬浮窗权限';try{AndroidBridge.startOverlay()}catch(e){midiStatus.textContent='无法启动悬浮窗：'+e.message}}
+ if(window.AndroidBridge){overlayActive=true;overlayAlign=true;overlaySwitchEvents=[];midiStatus.textContent='正在开启音游式游戏辅助；首次使用请授予悬浮窗权限';try{AndroidBridge.startOverlay()}catch(e){overlayActive=false;midiStatus.textContent='无法启动悬浮窗：'+e.message}}
  else midiStatus.textContent='当前运行环境不支持 Android 悬浮窗';
 });
 
@@ -759,7 +762,7 @@ const originalPracticeTick=practiceTick;
 practiceTick=function(){if(!practiceMode)return;if(practiceAutoPlay&&!practicePaused){const t=(performance.now()-practiceStart)/1000*practiceSpeed+practiceOffset;practiceClock=t;midiNotes.forEach((n,i)=>{if(!practiceJudged.has(i)&&t>=n.time-.035){practiceJudged.add(i);practiceScore('perfect');playMidiTone(n.midi,n.duration,n.velocity)}});renderPracticeStats()}originalPracticeTick()};
 const originalDrawPractice=drawPractice;
 let materialSwitchCue={mode:'up',started:0};
-function showMaterialSwitchCue(nextMode){materialSwitchCue={mode:nextMode,started:performance.now()};drawSwitchLane()}
+function showMaterialSwitchCue(nextMode){materialSwitchCue={mode:nextMode,started:performance.now()};overlaySwitchEvents.push({t:practiceClock,mode:nextMode,label:({chromatic:'半音阶',up:'升调 +2',natural:'恢复原调',down:'降调 −2'}[nextMode]||'换调')});drawSwitchLane()}
 function drawSwitchLane(){
  const canvas=document.getElementById('practiceSwitchLane'),c=canvas.getContext('2d'),w=canvas.clientWidth||640,h=76,d=Math.min(2,window.devicePixelRatio||1);
  if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d)){canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d)}
