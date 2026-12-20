@@ -80,7 +80,7 @@ public class GameOverlayService extends Service {
         return e.getAction()==MotionEvent.ACTION_UP;
     }
     private void setCollapsed(boolean value){
-        if(collapsed==value||controls==null)return;collapsed=value;
+        if(collapsed==value)return;collapsed=value;
         if(value){wm.removeView(controls);controls=null;controlParams.width=dp(48);controlParams.height=dp(48);wm.addView(bubble,controlParams);}
         else{wm.removeView(bubble);bubble=null;createControlWindow();}
     }
